@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     creditsApi,
     whatsappGuideApi,
+    type AlertSettings,
+    type AlertSettingsInput,
     type AutoTopup,
     type AutoTopupInput,
     type CreditLedgerResponse,
@@ -48,6 +50,23 @@ export function useWhatsAppGuide() {
         queryKey: ['credits', 'whatsapp-guide'],
         queryFn: async () => (await whatsappGuideApi.get()).categories,
         staleTime: 5 * 60 * 1000,
+    });
+}
+
+/** The tenant's low-balance alert lines and the platform default (subscriptions-api). */
+export function useAlertSettings() {
+    return useQuery<AlertSettings>({
+        queryKey: ['credits', 'alert-settings'],
+        queryFn: () => creditsApi.alertSettings(),
+        staleTime: STALE_MS,
+    });
+}
+
+export function useSetAlertSettings() {
+    const queryClient = useQueryClient();
+    return useMutation<AlertSettings, Error, AlertSettingsInput>({
+        mutationFn: (body) => creditsApi.setAlertSettings(body),
+        onSuccess: (data) => queryClient.setQueryData(['credits', 'alert-settings'], data),
     });
 }
 

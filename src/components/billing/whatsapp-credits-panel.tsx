@@ -15,6 +15,8 @@ import {
 import { creditKeys, useCredits, useCreditTransactions, useWhatsAppGuide } from '@/hooks/use-credits';
 import { useAuthStore } from '@/store/auth';
 import { AutoTopupCard } from '@/components/billing/auto-topup-card';
+import { SplitPurchaseCard } from '@/components/billing/split-purchase-card';
+import { LowBalanceAlertCard } from '@/components/billing/low-balance-alert-card';
 
 const REASON_TEXT: Record<string, string> = {
     no_subscription: 'Your account has no active subscription. Subscribe to a plan first.',
@@ -168,6 +170,21 @@ export function WhatsAppCreditsPanel() {
                 )}
 
                 {!exempt && (
+                    <SplitPurchaseCard
+                        snaps={snaps}
+                        guide={guide}
+                        nameOf={(s) => categoryName(s, guideFor(s.service))}
+                        onIntent={(intent, amount) => {
+                            if (intent.initiate_url && intent.intent_id) {
+                                setPending({ intentId: intent.intent_id, initiateUrl: intent.initiate_url, amount });
+                            } else if (intent.authorization_url) {
+                                window.location.assign(intent.authorization_url);
+                            }
+                        }}
+                    />
+                )}
+
+                {!exempt && (
                     <div className="grid md:grid-cols-2 gap-6">
                         {snaps.map((snap) => {
                             const g = guideFor(snap.service);
@@ -250,6 +267,8 @@ export function WhatsAppCreditsPanel() {
                     </div>
                 )}
                 {error && <p className="text-sm text-destructive">{error}</p>}
+
+                {!exempt && <LowBalanceAlertCard />}
 
                 {!exempt && <AutoTopupCard service={selected} snap={selectedSnap} />}
 

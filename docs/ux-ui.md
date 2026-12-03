@@ -61,6 +61,14 @@
   bundles to buy. Activity and auto top-up follow the selected card.
 - A tenant still inside a paid monthly plan (retired 2026-11-12) sees when it ends and that it will not renew.
 - Prices and bundles come from subscriptions-api; nothing is priced in the app.
+- Buy for every kind at once (3 December 2026): the tenant picks a budget (KES 500 to 5,000) and the page proposes a
+  split by what it sent in the last 90 days, with 10 credits kept on every paid kind so sign-in codes never stop while
+  other credits sit unused. Each line can be changed (0, or 10 to 100,000) before one payment through
+  `POST /api/v1/credits/purchase-mix`; subscriptions-api prices the lines again and grants each kind when paid. Free
+  kinds (replies inside the 24-hour window) are not offered.
+- Low balance alerts: the tenant sets the credit count at which its admins get the running-low email and WhatsApp
+  (`GET/PUT /api/v1/credits/alert-settings`), or goes back to the platform default. The platform owner sets that default
+  under Platform settings, Messaging (credit count for bought credits, share left for plan allowances).
 
 ---
 

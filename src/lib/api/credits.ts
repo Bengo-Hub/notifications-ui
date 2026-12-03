@@ -143,4 +143,44 @@ export const creditsApi = {
 
     setAutoTopup: (service: CreditService, body: AutoTopupInput) =>
         subscriptionsClient.put<AutoTopup>(`/api/v1/credits/${service}/auto-topup`, body),
+
+    /** One payment for several WhatsApp kinds; the server prices every line. */
+    purchaseMix: (body: { lines: MixLine[]; return_url?: string }) =>
+        subscriptionsClient.post<PurchaseIntent>('/api/v1/credits/purchase-mix', body),
+
+    alertSettings: () => subscriptionsClient.get<AlertSettings>('/api/v1/credits/alert-settings'),
+
+    setAlertSettings: (body: AlertSettingsInput) =>
+        subscriptionsClient.put<AlertSettings>('/api/v1/credits/alert-settings', body),
 };
+
+/** One line of a split purchase. */
+export interface MixLine {
+    service: WhatsAppCreditService;
+    units: number;
+}
+
+/** Smallest and largest line subscriptions-api accepts in a split purchase. */
+export const MIX_MIN_LINE_UNITS = 10;
+export const MIX_MAX_LINE_UNITS = 100_000;
+
+export interface AlertLine {
+    /** Share of a monthly allowance left when the notice goes (AI credits). */
+    low_balance_ratio: number;
+    /** Credits left on a bought bundle when the notice goes (WhatsApp, SMS); 0 = only when empty. */
+    low_balance_units: number;
+}
+
+/** The tenant's low-balance alert lines and the platform default they inherit. */
+export interface AlertSettings {
+    effective: AlertLine;
+    platform: AlertLine;
+    ratio_custom: boolean;
+    units_custom: boolean;
+}
+
+export interface AlertSettingsInput {
+    low_balance_ratio?: number;
+    low_balance_units?: number;
+    inherit?: boolean;
+}

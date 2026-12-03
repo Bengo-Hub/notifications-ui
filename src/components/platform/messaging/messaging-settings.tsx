@@ -86,6 +86,87 @@ function CapForm({ settings }: { settings: AdminMessagingSettings }) {
     );
 }
 
+/** Why a low-balance line cannot be saved, or ''. Mirrors subscriptions-api ValidateAlertLine. */
+export function alertLineError(unitsRaw: string, ratioRaw: string): string {
+    const units = Number(unitsRaw);
+    if (unitsRaw.trim() === '' || !Number.isInteger(units) || units < 0 || units > 1_000_000) {
+        return 'Credits must be a whole number from 0 to 1,000,000.';
+    }
+    const pct = Number(ratioRaw);
+    if (ratioRaw.trim() === '' || !Number.isFinite(pct) || pct < 1 || pct > 90) {
+        return 'The share of the allowance must be from 1% to 90%.';
+    }
+    return '';
+}
+
+function LowBalanceForm({ settings }: { settings: AdminMessagingSettings }) {
+    const save = useSaveMessagingSettings();
+    const line = settings.low_balance ?? { low_balance_ratio: 0.2, low_balance_units: 50 };
+    const [units, setUnits] = useState<string | null>(null);
+    const [pct, setPct] = useState<string | null>(null);
+    const unitsValue = units ?? String(line.low_balance_units);
+    const pctValue = pct ?? String(Math.round(line.low_balance_ratio * 100));
+    const error = alertLineError(unitsValue, pctValue);
+    const dirty =
+        (units !== null && Number(units) !== line.low_balance_units) ||
+        (pct !== null && Number(pct) !== Math.round(line.low_balance_ratio * 100));
+
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (error || !dirty) return;
+        try {
+            await save.mutateAsync({ low_balance_units: Number(unitsValue), low_balance_ratio: Number(pctValue) / 100 });
+            setUnits(null);
+            setPct(null);
+            toast.success('Low balance alert default saved');
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Could not save the low balance alert default.'));
+        }
+    };
+
+    return (
+        <form onSubmit={submit} className="space-y-3 border-t border-border/50 pt-4">
+            <div>
+                <p className="text-xs font-bold font-mono">billing.low_balance_units / billing.low_balance_ratio</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                    When tenants get the running-low email and WhatsApp. Bought credits alert at the credit count; plan allowances
+                    alert at the share left. Every tenant inherits these until it sets its own number on its billing page.
+                </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label className="space-y-1">
+                    <span className="text-xs text-muted-foreground">Credits left</span>
+                    <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={unitsValue}
+                        onChange={(e) => setUnits(e.target.value)}
+                        className="block w-32 rounded-lg border border-border bg-accent/20 p-2 text-sm font-mono outline-none focus:ring-1 focus:ring-primary"
+                    />
+                </label>
+                <label className="space-y-1">
+                    <span className="text-xs text-muted-foreground">Allowance left (%)</span>
+                    <input
+                        type="number"
+                        min={1}
+                        max={90}
+                        step={1}
+                        value={pctValue}
+                        onChange={(e) => setPct(e.target.value)}
+                        className="block w-32 rounded-lg border border-border bg-accent/20 p-2 text-sm font-mono outline-none focus:ring-1 focus:ring-primary"
+                    />
+                </label>
+                <Button type="submit" size="sm" variant="outline" className="shrink-0 gap-1.5" disabled={!dirty || !!error || save.isPending}>
+                    {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                    Save
+                </Button>
+            </div>
+            {error && <p className="text-xs text-destructive">{error}</p>}
+        </form>
+    );
+}
+
 export function MessagingSettingsCard() {
     const { data, isLoading, isError, refetch } = useMessagingSettings();
     return (
@@ -98,8 +179,8 @@ export function MessagingSettingsCard() {
             </CardHeader>
             <CardContent className="p-6 space-y-4">
                 <p className="text-xs text-muted-foreground">
-                    SMS and WhatsApp prices, bundles and plans are set in subscriptions. This is the one messaging rule the platform
-                    owner can change here.
+                    SMS and WhatsApp prices, bundles and plans are set in subscriptions. The overage cap and the default low balance
+                    alert are the messaging rules the platform owner can change here.
                 </p>
                 {isLoading && (
                     <div className="space-y-2 animate-pulse">
@@ -114,6 +195,7 @@ export function MessagingSettingsCard() {
                     </div>
                 )}
                 {data && <CapForm key={data.updated_at ?? 'default'} settings={data} />}
+                {data && <LowBalanceForm key={`lb-${data.updated_at ?? 'default'}`} settings={data} />}
             </CardContent>
         </Card>
     );

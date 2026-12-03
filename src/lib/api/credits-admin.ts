@@ -65,7 +65,16 @@ export interface AdminMessagingSettings {
     overage_cap_kes: number;
     default_overage_cap_kes: number;
     max_overage_cap_kes: number;
+    /** Platform default low-balance alert line every tenant inherits unless it sets its own. */
+    low_balance?: { low_balance_ratio: number; low_balance_units: number };
     updated_at?: string;
+}
+
+/** Any subset; subscriptions-api changes only the fields sent. */
+export interface AdminMessagingSettingsInput {
+    overage_cap_kes?: number;
+    low_balance_ratio?: number;
+    low_balance_units?: number;
 }
 
 export interface AdminTenantQuery {
@@ -90,7 +99,7 @@ export const creditsAdminApi = {
 
     settings: () => subscriptionsClient.get<AdminMessagingSettings>('/api/v1/admin/credits/settings'),
 
-    saveSettings: (body: { overage_cap_kes: number }) =>
+    saveSettings: (body: AdminMessagingSettingsInput) =>
         subscriptionsClient.put<AdminMessagingSettings>('/api/v1/admin/credits/settings', body),
 
     /** Adds units without a payment. key makes a retried request apply once. */

@@ -5,6 +5,7 @@ import {
     creditsAdminApi,
     type AdminCreditService,
     type AdminMessagingSettings,
+    type AdminMessagingSettingsInput,
     type AdminOverview,
     type AdminTenantPage,
     type AdminTenantQuery,
@@ -46,7 +47,7 @@ export function useMessagingSettings() {
 
 export function useSaveMessagingSettings() {
     const qc = useQueryClient();
-    return useMutation<AdminMessagingSettings, Error, { overage_cap_kes: number }>({
+    return useMutation<AdminMessagingSettings, Error, AdminMessagingSettingsInput>({
         mutationFn: creditsAdminApi.saveSettings,
         onSuccess: () => qc.invalidateQueries({ queryKey: creditsAdminKeys.all }),
     });
