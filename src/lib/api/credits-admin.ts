@@ -67,6 +67,8 @@ export interface AdminMessagingSettings {
     max_overage_cap_kes: number;
     /** Platform default low-balance alert line every tenant inherits unless it sets its own. */
     low_balance?: { low_balance_ratio: number; low_balance_units: number };
+    /** Platform switch of each credit channel; a channel that is off cannot be bought or used. SMS is off until set. */
+    channels?: { channel: string; enabled: boolean; default: boolean }[];
     updated_at?: string;
 }
 
@@ -75,6 +77,8 @@ export interface AdminMessagingSettingsInput {
     overage_cap_kes?: number;
     low_balance_ratio?: number;
     low_balance_units?: number;
+    /** e.g. { sms: true } once an SMS provider is fully configured. */
+    channels?: Record<string, boolean>;
 }
 
 export interface AdminTenantQuery {

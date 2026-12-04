@@ -98,6 +98,27 @@ export function CreditServicePanel({ service }: { service: CreditService }) {
         );
     }
 
+    // Switched off at platform level (SMS until its provider is fully set up, owner 2026-12-04):
+    // shown greyed with nothing to buy. subscriptions-api refuses the purchase and the send too.
+    if (snap.available === false) {
+        return (
+            <div className="p-6 max-w-7xl mx-auto space-y-4 opacity-70" aria-disabled="true">
+                <div className="flex items-start justify-between gap-4">
+                    <h1 className="text-3xl font-bold tracking-tight">{snap.label}</h1>
+                    <Badge variant="outline" className="rounded-full font-semibold px-3 py-1 text-[10px] border-border text-muted-foreground">
+                        NOT AVAILABLE YET
+                    </Badge>
+                </div>
+                <Card>
+                    <CardContent className="p-6 text-sm text-muted-foreground">
+                        {snap.label} is not switched on yet, so its credits cannot be bought or used. Messages go out on WhatsApp and
+                        email in the meantime. Bundles appear here once {snap.label} is switched on.
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
     const badge = statusBadge(snap);
     const tiers = snap.tiers ?? [];
     const hasTiers = tiers.length > 0;

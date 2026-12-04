@@ -167,6 +167,55 @@ function LowBalanceForm({ settings }: { settings: AdminMessagingSettings }) {
     );
 }
 
+const CHANNEL_NAME: Record<string, string> = { sms: 'SMS', whatsapp: 'WhatsApp', ai_credits: 'AI credits' };
+
+/**
+ * The platform switch of each credit channel (credits.channel_enabled.<channel>). A channel that is
+ * off cannot be bought or used by any business, and its billing cards show "Not available yet". SMS
+ * is off until an SMS provider is fully configured (owner, 2026-12-04).
+ */
+function ChannelsForm({ settings }: { settings: AdminMessagingSettings }) {
+    const save = useSaveMessagingSettings();
+    const channels = settings.channels ?? [];
+    if (channels.length === 0) return null;
+
+    const toggle = async (channel: string, enabled: boolean) => {
+        try {
+            await save.mutateAsync({ channels: { [channel]: enabled } });
+            toast.success(`${CHANNEL_NAME[channel] ?? channel} is now ${enabled ? 'on' : 'off'}`);
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Could not change the channel.'));
+        }
+    };
+
+    return (
+        <div className="space-y-3 border-t border-border/50 pt-4">
+            <div>
+                <p className="text-xs font-bold font-mono">credits.channel_enabled.*</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                    Switch a channel on only once its provider is fully configured. While a channel is off, no business can buy or
+                    use its credits. A business&apos;s own setting overrides this one. A change reaches every server within a minute.
+                </p>
+            </div>
+            <ul className="space-y-2">
+                {channels.map((c) => (
+                    <li key={c.channel} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+                        <div>
+                            <p className="text-sm font-medium">{CHANNEL_NAME[c.channel] ?? c.channel}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {c.enabled ? 'On' : 'Off'}, default {c.default ? 'on' : 'off'}
+                            </p>
+                        </div>
+                        <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => toggle(c.channel, !c.enabled)}>
+                            {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : c.enabled ? 'Switch off' : 'Switch on'}
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 export function MessagingSettingsCard() {
     const { data, isLoading, isError, refetch } = useMessagingSettings();
     return (
@@ -196,6 +245,7 @@ export function MessagingSettingsCard() {
                 )}
                 {data && <CapForm key={data.updated_at ?? 'default'} settings={data} />}
                 {data && <LowBalanceForm key={`lb-${data.updated_at ?? 'default'}`} settings={data} />}
+                {data && <ChannelsForm settings={data} />}
             </CardContent>
         </Card>
     );
