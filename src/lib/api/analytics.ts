@@ -29,6 +29,8 @@ export interface ActivityLog {
     /** The provider's reason for a send it accepted and later refused (Meta 131049, 131026 ...). */
     errorCode?: string;
     errorDetail?: string;
+    /** The first words of the message, with contacts, codes and token links hidden. Older rows have none. */
+    preview?: string;
 }
 
 export interface ActivityLogsPage {

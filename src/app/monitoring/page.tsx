@@ -424,6 +424,20 @@ export default function MonitoringPage() {
                                     </p>
                                     <p><span className="text-muted-foreground">Status:</span> <Badge variant={deliveryStatus(selectedLog.status).variant} className="text-xs">{deliveryStatus(selectedLog.status).label}</Badge></p>
                                     <p><span className="text-muted-foreground">Time:</span> {new Date(selectedLog.timestamp).toLocaleString()}</p>
+                                    {selectedLog.status === 'failed' && (selectedLog.errorCode || selectedLog.errorDetail) && (
+                                        <p><span className="text-muted-foreground">Why it failed:</span> {whatsAppFailureReason(selectedLog.errorCode, selectedLog.errorDetail)}</p>
+                                    )}
+                                    <div className="pt-1">
+                                        <p className="text-muted-foreground">Message:</p>
+                                        {selectedLog.preview ? (
+                                            <blockquote className="mt-1 line-clamp-4 whitespace-pre-line break-words rounded-md border-l-4 border-primary/40 bg-muted/50 px-3 py-2 text-[13px] leading-relaxed">
+                                                {selectedLog.preview}
+                                            </blockquote>
+                                        ) : (
+                                            <p className="mt-1 text-xs text-muted-foreground">No preview for messages sent before 7 December 2026.</p>
+                                        )}
+                                        <p className="mt-1 text-[11px] text-muted-foreground">Shortened, with phone numbers, emails, codes and private links hidden.</p>
+                                    </div>
                                 </CardContent>
                             </Card>
                         </div>
