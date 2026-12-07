@@ -167,7 +167,7 @@ export default function MonitoringPage() {
                     <Badge variant={deliveryStatus(log.status).variant} className="text-[10px] py-0 px-1.5 leading-tight uppercase">
                         {deliveryStatus(log.status).label}
                     </Badge>
-                    {log.status === 'failed' && (log.errorCode || log.errorDetail) && (
+                    {(log.status === 'failed' || log.status === 'skipped') && (log.errorCode || log.errorDetail) && (
                         <span className="text-[11px] leading-tight text-muted-foreground max-w-[18rem]" title={log.errorDetail}>
                             {whatsAppFailureReason(log.errorCode, log.errorDetail)}
                         </span>
@@ -424,8 +424,14 @@ export default function MonitoringPage() {
                                     </p>
                                     <p><span className="text-muted-foreground">Status:</span> <Badge variant={deliveryStatus(selectedLog.status).variant} className="text-xs">{deliveryStatus(selectedLog.status).label}</Badge></p>
                                     <p><span className="text-muted-foreground">Time:</span> {new Date(selectedLog.timestamp).toLocaleString()}</p>
-                                    {selectedLog.status === 'failed' && (selectedLog.errorCode || selectedLog.errorDetail) && (
-                                        <p><span className="text-muted-foreground">Why it failed:</span> {whatsAppFailureReason(selectedLog.errorCode, selectedLog.errorDetail)}</p>
+                                    {(selectedLog.status === 'failed' || selectedLog.status === 'skipped') && (selectedLog.errorCode || selectedLog.errorDetail) && (
+                                        <p>
+                                            <span className="text-muted-foreground">{selectedLog.status === 'skipped' ? 'Why it was not sent:' : 'Why it failed:'}</span>{' '}
+                                            {whatsAppFailureReason(selectedLog.errorCode, selectedLog.errorDetail)}
+                                        </p>
+                                    )}
+                                    {selectedLog.status === 'skipped' && !selectedLog.errorCode && !selectedLog.errorDetail && (
+                                        <p className="text-xs text-muted-foreground">The reason is kept for messages from 7 December 2026 onwards.</p>
                                     )}
                                     <div className="pt-1">
                                         <p className="text-muted-foreground">Message:</p>
