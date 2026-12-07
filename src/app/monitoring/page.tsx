@@ -3,7 +3,8 @@
 import { Badge, Button, Card, CardContent, CardHeader } from '@/components/ui/base';
 import { useMe } from '@/hooks/useMe';
 import { useActivityLogs, useDeliveryStats } from '@/hooks/use-analytics';
-import type { ActivityLog } from '@/lib/api/analytics';
+import { analyticsApi, type ActivityLog } from '@/lib/api/analytics';
+import { MaskedValue } from '@bengo-hub/shared-ui-lib/masked-value';
 import { isPlatformOwnerOrSuperuser } from '@/lib/auth/permissions';
 import { DELIVERY_STATUS, deliveryRate, deliveryStatus, whatsAppFailureReason } from '@/lib/delivery-status';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,11 @@ function channelMeta(channel: string) {
 }
 
 export default function MonitoringPage() {
-    const { user, hasPermission } = useMe();
+    const { user, hasPermission, hasRole } = useMe();
+    // Who gets the eye button next to a masked recipient: the same roles the API allows
+    // (managers and admins of notifications, platform owners). Viewers see the mask only.
+    const canRevealRecipient =
+        !!user && (isPlatformOwnerOrSuperuser(user) || hasRole('admin') || hasPermission('notifications.notifications.manage'));
     const router = useRouter();
 
     // Defense-in-depth: redirect anyone without analytics access (AuthProvider also handles
@@ -44,9 +49,14 @@ export default function MonitoringPage() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(15);
 
+    // Optional date filter (yyyy-mm-dd from the date inputs). When set it replaces the KPI range
+    // cutoff for the feed; "to" covers the whole chosen day.
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
+
     useEffect(() => {
         setPage(1);
-    }, [channelFilter, statusFilter, pageSize]);
+    }, [channelFilter, statusFilter, pageSize, dateFrom, dateTo]);
 
     // Same cutoff the KPI cards above use (useDeliveryStats' `range`) — without this the feed
     // silently shows older history the cards don't count, making the two panels look
@@ -54,13 +64,16 @@ export default function MonitoringPage() {
     const filters = useMemo(() => {
         const hours = range === '7d' ? 7 * 24 : 24;
         const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+        const dated = !!(dateFrom || dateTo);
         return {
             offset: (page - 1) * pageSize,
             channel: channelFilter || undefined,
             status: statusFilter || undefined,
-            from: since,
+            from: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : dated ? undefined : since,
+            to: dateTo ? new Date(`${dateTo}T23:59:59.999`).toISOString() : undefined,
         };
-    }, [page, pageSize, channelFilter, statusFilter, range]);
+    }, [page, pageSize, channelFilter, statusFilter, range, dateFrom, dateTo]);
+    const today = new Date().toLocaleDateString('en-CA');
 
     const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useDeliveryStats(range);
     const { data: logsPage, isLoading: logsLoading, isError: logsError, refetch: refetchLogs } = useActivityLogs(pageSize, filters);
@@ -115,7 +128,16 @@ export default function MonitoringPage() {
                         </div>
                         <div className="min-w-0">
                             <span className="text-xs font-bold block truncate">{log.templateName}</span>
-                            <p className="text-[10px] text-muted-foreground font-mono truncate">{log.recipient}</p>
+                            <span className="block text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+                                <MaskedValue
+                                    masked={log.recipient}
+                                    canReveal={canRevealRecipient && log.channel !== 'push'}
+                                    onReveal={() => analyticsApi.revealRecipient(log.id)}
+                                    className="inline-flex items-center gap-1"
+                                    valueClassName="text-[10px] font-mono truncate"
+                                    labels={{ show: 'Show full recipient', hide: 'Hide recipient', failed: 'Could not load the recipient' }}
+                                />
+                            </span>
                         </div>
                     </div>
                 );
@@ -170,7 +192,7 @@ export default function MonitoringPage() {
                 </Button>
             ),
         },
-    ], []);
+    ], [canRevealRecipient]);
 
     return (
         <div className="p-8 space-y-8 max-w-7xl mx-auto">
@@ -325,6 +347,34 @@ export default function MonitoringPage() {
                                         <option key={value} value={value}>{meta.label}</option>
                                     ))}
                                 </select>
+                                <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    From
+                                    <input
+                                        type="date"
+                                        value={dateFrom}
+                                        max={dateTo || today}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        aria-label="Show activity from this date"
+                                        className="bg-accent/30 border border-border rounded-lg py-1 px-2 text-xs text-foreground focus:ring-1 focus:ring-primary outline-none"
+                                    />
+                                </label>
+                                <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    To
+                                    <input
+                                        type="date"
+                                        value={dateTo}
+                                        min={dateFrom || undefined}
+                                        max={today}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        aria-label="Show activity up to this date"
+                                        className="bg-accent/30 border border-border rounded-lg py-1 px-2 text-xs text-foreground focus:ring-1 focus:ring-primary outline-none"
+                                    />
+                                </label>
+                                {(dateFrom || dateTo) && (
+                                    <Button variant="ghost" size="sm" className="text-xs" onClick={() => { setDateFrom(''); setDateTo(''); }}>
+                                        Clear dates
+                                    </Button>
+                                )}
                             </div>
                         </CardHeader>
                         <CardContent className="p-4">
@@ -363,7 +413,15 @@ export default function MonitoringPage() {
                                 <CardContent className="space-y-2 text-sm">
                                     <p><span className="text-muted-foreground">Template:</span> {selectedLog.templateName}</p>
                                     <p><span className="text-muted-foreground">Channel:</span> {selectedLog.channel}</p>
-                                    <p><span className="text-muted-foreground">Recipient:</span> <code className="text-xs">{selectedLog.recipient}</code></p>
+                                    <p className="flex items-center gap-1">
+                                        <span className="text-muted-foreground">Recipient:</span>
+                                        <MaskedValue
+                                            masked={selectedLog.recipient}
+                                            canReveal={canRevealRecipient && selectedLog.channel !== 'push'}
+                                            onReveal={() => analyticsApi.revealRecipient(selectedLog.id)}
+                                            labels={{ show: 'Show full recipient', hide: 'Hide recipient', failed: 'Could not load the recipient' }}
+                                        />
+                                    </p>
                                     <p><span className="text-muted-foreground">Status:</span> <Badge variant={deliveryStatus(selectedLog.status).variant} className="text-xs">{deliveryStatus(selectedLog.status).label}</Badge></p>
                                     <p><span className="text-muted-foreground">Time:</span> {new Date(selectedLog.timestamp).toLocaleString()}</p>
                                 </CardContent>

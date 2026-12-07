@@ -45,6 +45,8 @@ export interface ActivityLogFilters {
      *  Live Activity Feed and the KPI cards above it reflect the same window instead of the
      *  feed silently showing older history the cards don't count. */
     from?: string;
+    /** RFC3339 upper bound, set by the feed's date filter. */
+    to?: string;
 }
 
 /**
@@ -69,7 +71,19 @@ export const analyticsApi = {
         if (filters?.channel) params.set('channel', filters.channel);
         if (filters?.status) params.set('status', filters.status);
         if (filters?.from) params.set('from', filters.from);
+        if (filters?.to) params.set('to', filters.to);
         if (platformWide()) params.set('scope', 'all');
         return apiClient.get<ActivityLogsPage>(`/api/v1/analytics/logs?${params.toString()}`);
+    },
+
+    /** Full recipient of one log row, for the eye button. Managers and admins only (the API checks). */
+    revealRecipient: async (logId: string) => {
+        const params = new URLSearchParams();
+        if (platformWide()) params.set('scope', 'all');
+        const qs = params.toString();
+        const res = await apiClient.get<{ recipient: string }>(
+            `/api/v1/analytics/logs/entry/${encodeURIComponent(logId)}/recipient${qs ? `?${qs}` : ''}`,
+        );
+        return res.recipient;
     },
 };
