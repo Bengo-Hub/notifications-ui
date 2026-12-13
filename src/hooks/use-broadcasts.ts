@@ -131,6 +131,26 @@ export function useWhatsAppTemplates() {
     });
 }
 
+/** The built-in starter messages (the same for every sender). */
+export function useBroadcastStarters() {
+    return useQuery({
+        queryKey: ['broadcasts', 'starters'],
+        queryFn: async () => (await broadcastsApi.starters()).data,
+        staleTime: 60 * 60_000,
+    });
+}
+
+/** The acting sender's MarketFlow segments, for the audience picker. */
+export function useCrmSegments(enabled = true) {
+    const acting = useActing();
+    return useQuery({
+        queryKey: [...keys.all(acting), 'segments'],
+        queryFn: async () => (await broadcastsApi.segments()).data,
+        enabled,
+        staleTime: 5 * 60_000,
+    });
+}
+
 export function useOccasions() {
     const acting = useActing();
     return useQuery({

@@ -17,6 +17,20 @@ export interface BroadcastContent {
     in_app?: { title: string; summary: string; cta_label?: string; cta_url?: string; services?: string[]; audience?: 'all' | 'admins'; tone?: string; days?: number };
 }
 
+/**
+ * Who a broadcast reaches. tenant_customers is the sender's MarketFlow CRM (the platform's own for a
+ * platform broadcast), narrowed by contact type, leads, lead status or a segment; platform_tenants
+ * is narrowed by plan or by picked tenant ids.
+ */
+export interface BroadcastAudience {
+    type?: string;
+    segment_id?: string;
+    contact_types?: string[];
+    from_leads?: boolean;
+    lead_statuses?: string[];
+    filters?: { plan?: string[]; tenant_ids?: string[]; [k: string]: unknown };
+}
+
 export interface Broadcast {
     id: string;
     scope: SendScope;
@@ -27,7 +41,7 @@ export interface Broadcast {
     title: string;
     channels: Channel[];
     content: BroadcastContent;
-    audience: { type?: string; segment_id?: string; filters?: Record<string, unknown> };
+    audience: BroadcastAudience;
     send_at?: string | null;
     occasion_id?: string | null;
     occasion_year?: number | null;
@@ -58,6 +72,22 @@ export interface BroadcastInput {
     timezone?: string;
     consent_attested?: boolean;
 }
+
+/** A preloaded marketing message the composer can start from; [gaps] are for the sender to fill. */
+export interface Starter {
+    key: string;
+    name: string;
+    kind: Broadcast['kind'];
+    brief: string;
+    for_whom: 'customers' | 'tenants' | 'any';
+    email: { subject: string; body: string };
+    sms: string;
+    banner: { title: string; summary: string };
+}
+
+export interface CrmSegment { id: string; name: string; member_count: number; entity_type?: string }
+
+export type AIField = 'email_subject' | 'email_body' | 'sms' | 'banner_title' | 'banner_summary';
 
 export interface Recipient {
     id: string;
@@ -138,6 +168,11 @@ export const broadcastsApi = {
         apiClient.post<{ rendered: Record<string, string>; sender_name: string }>(`${root}/broadcasts/preview`, { texts, ...sample }),
     whatsappTemplates: () =>
         apiClient.get<{ templates: { name: string; params: string[] }[] }>(`${root}/broadcasts/whatsapp-templates`),
+    starters: () => apiClient.get<{ data: Starter[] }>(`${root}/broadcasts/starters`),
+    segments: () => apiClient.get<{ data: CrmSegment[] }>(`${root}/broadcasts/segments`),
+    /** One field written or improved by AI. A tenant spends free AI turns, then credits (402 when none are left). */
+    aiWrite: (field: AIField, form: Record<string, string>) =>
+        apiClient.post<{ field: AIField; text: string }>(`${root}/broadcasts/ai/write`, { field, form }),
 
     occasions: () => apiClient.get<{ data: Occasion[] }>(`${root}/occasions`),
     saveOccasion: (key: string, body: { name?: string; rule?: Record<string, unknown>; lead_days?: number; send_offset_days?: number; settings?: OccasionSettings }) =>

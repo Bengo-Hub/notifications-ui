@@ -2,14 +2,21 @@
 
 import { Button } from '@/components/ui/base';
 import { useSaveBroadcast, useWhatsAppTemplates } from '@/hooks/use-broadcasts';
-import { broadcastsApi, type Broadcast, type BroadcastInput, type Channel, type SendScope } from '@/lib/api/broadcasts';
+import { broadcastsApi, type AIField, type Broadcast, type BroadcastInput, type Channel, type SendScope } from '@/lib/api/broadcasts';
 import { cn } from '@/lib/utils';
 import { Eye, Loader2, Save, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { apiError, CHANNEL_LABELS, fromLocalInput, inputCls, KIND_LABELS, toLocalInput, TOKENS } from './shared';
+import {
+    CrmAudiencePicker, OptimiseButton, PlaceholderChips, StarterPanel, TenantPicker, useTokenInserter,
+    type AIContext, type CrmFilter, type StarterFill,
+} from './compose-helpers';
+import { apiError, CHANNEL_LABELS, fromLocalInput, inputCls, KIND_LABELS, toLocalInput } from './shared';
 
 const SEND_CHANNELS: Channel[] = ['email', 'sms', 'whatsapp', 'in_app'];
+
+/** A starter's fill-in gap such as [date]; the server refuses to send with one left (same pattern). */
+const GAP_RE = /\[[A-Za-z][^[\]\n]{0,80}\]/g;
 
 interface Props {
     scope: SendScope;
@@ -32,8 +39,17 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
     const [audienceType, setAudienceType] = useState<string>(
         (initial?.audience?.type as string) ?? (scope === 'platform' ? 'platform_tenants' : 'tenant_customers'),
     );
-    const [segmentId, setSegmentId] = useState<string>((initial?.audience?.segment_id as string) ?? '');
-    const [plans, setPlans] = useState<string>(((initial?.audience?.filters?.plan as string[]) ?? []).join(', '));
+    const [crm, setCrm] = useState<CrmFilter>({
+        contactTypes: initial?.audience?.contact_types ?? [],
+        fromLeads: Boolean(initial?.audience?.from_leads),
+        leadStatuses: initial?.audience?.lead_statuses ?? [],
+        segmentId: initial?.audience?.segment_id ?? '',
+    });
+    const [plans, setPlans] = useState<string>((initial?.audience?.filters?.plan ?? []).join(', '));
+    const [tenantIds, setTenantIds] = useState<string[]>(initial?.audience?.filters?.tenant_ids ?? []);
+    const [tenantMode, setTenantMode] = useState<'all' | 'pick'>((initial?.audience?.filters?.tenant_ids ?? []).length ? 'pick' : 'all');
+    const [aiCtx, setAiCtx] = useState<AIContext>({ brief: '', template: '', audience: '', kind: '' });
+    const tokens = useTokenInserter();
     const [subject, setSubject] = useState(c.email?.subject ?? '');
     const [body, setBody] = useState(c.email?.body ?? '');
     const [sms, setSms] = useState(c.sms?.body ?? '');
@@ -50,8 +66,30 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
     const templateParams = useMemo(() => templates.find((t) => t.name === waTemplate)?.params ?? [], [templates, waTemplate]);
     const marketing = kind !== 'service_notice';
     const isCustomers = audienceType === 'tenant_customers';
+    const toTenants = audienceType === 'platform_tenants';
+    // What the AI writer is told about the readers and the kind of message.
+    const ctx: AIContext = {
+        ...aiCtx,
+        kind: KIND_LABELS[kind],
+        audience: toTenants ? 'businesses that use our software'
+            : isCustomers ? [crm.contactTypes.join(' and ') || 'customers and prospects', crm.fromLeads ? 'who came in as leads' : ''].filter(Boolean).join(' ')
+                : 'our staff',
+    };
 
     const toggle = (ch: Channel) => setChannels((prev) => (prev.includes(ch) ? prev.filter((x) => x !== ch) : [...prev, ch]));
+
+    const fillFromStarter = (f: StarterFill) => {
+        setKind(f.kind);
+        if (!title.trim()) setTitle(f.template);
+        setSubject(f.subject);
+        setBody(f.body);
+        setSms(f.sms);
+        if (f.bannerTitle) setBannerTitle(f.bannerTitle);
+        if (f.bannerSummary) setBannerSummary(f.bannerSummary);
+    };
+    const setters: Record<AIField, (v: string) => void> = {
+        email_subject: setSubject, email_body: setBody, sms: setSms, banner_title: setBannerTitle, banner_summary: setBannerSummary,
+    };
 
     const input = (): BroadcastInput => {
         const content: BroadcastInput['content'] = {};
@@ -60,10 +98,29 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
         if (channels.includes('whatsapp')) content.whatsapp = { template: waTemplate, params: templateParams, message: waMessage };
         if (channels.includes('in_app')) content.in_app = { title: bannerTitle, summary: bannerSummary, days: bannerDays };
         const audience: BroadcastInput['audience'] = channels.length === 1 && channels[0] === 'in_app' ? {} : { type: audienceType };
-        if (audienceType === 'tenant_customers' && segmentId.trim()) audience.segment_id = segmentId.trim();
+        if (isCustomers && audience.type) {
+            if (crm.segmentId) audience.segment_id = crm.segmentId;
+            if (crm.contactTypes.length) audience.contact_types = crm.contactTypes;
+            if (crm.fromLeads) audience.from_leads = true;
+            if (crm.fromLeads && crm.leadStatuses.length) audience.lead_statuses = crm.leadStatuses;
+        }
         const planList = plans.split(',').map((p) => p.trim()).filter(Boolean);
-        if (audienceType === 'platform_tenants' && planList.length) audience.filters = { plan: planList };
+        if (toTenants && audience.type) {
+            const filters: NonNullable<BroadcastInput['audience']['filters']> = {};
+            if (planList.length) filters.plan = planList;
+            if (tenantMode === 'pick' && tenantIds.length) filters.tenant_ids = tenantIds;
+            if (Object.keys(filters).length) audience.filters = filters;
+        }
         return { title, kind, channels, content, audience, send_at: fromLocalInput(sendAt), consent_attested: attested };
+    };
+
+    const gaps = (): string[] => {
+        const texts: string[] = [];
+        if (channels.includes('email')) texts.push(subject, body);
+        if (channels.includes('sms')) texts.push(sms);
+        if (channels.includes('whatsapp')) texts.push(waMessage);
+        if (channels.includes('in_app')) texts.push(bannerTitle, bannerSummary);
+        return [...new Set(texts.flatMap((t) => t.match(GAP_RE) ?? []))];
     };
 
     const runPreview = async () => {
@@ -83,6 +140,17 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
     };
 
     const submit = async (forApproval: boolean) => {
+        if (forApproval) {
+            const left = gaps();
+            if (left.length) {
+                toast.error(`Fill in or remove ${left.join(', ')} first. You can save it as a draft meanwhile.`);
+                return;
+            }
+            if (toTenants && tenantMode === 'pick' && !tenantIds.length) {
+                toast.error('Pick at least one tenant, or choose all active tenants.');
+                return;
+            }
+        }
         try {
             const saved = await save.mutateAsync({ id: initial?.id, body: input() });
             if (forApproval) {
@@ -124,31 +192,35 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
                     <label className="text-xs font-semibold">Who gets it</label>
                     {scope === 'platform' ? (
                         <select value={audienceType} onChange={(e) => setAudienceType(e.target.value)} className={inputCls}>
-                            <option value="platform_tenants">All active tenants</option>
+                            <option value="platform_tenants">Tenants (businesses on the platform)</option>
+                            <option value="tenant_customers">Our contacts, prospects and leads</option>
                         </select>
                     ) : (
                         <select value={audienceType} onChange={(e) => setAudienceType(e.target.value)} className={inputCls}>
-                            <option value="tenant_customers">My customers</option>
+                            <option value="tenant_customers">My customers, prospects and leads</option>
                             <option value="tenant_users">My staff</option>
                         </select>
                     )}
                 </div>
-                {audienceType === 'tenant_customers' && (
+                {toTenants && (
                     <div className="space-y-1.5">
-                        <label className="text-xs font-semibold">Segment <span className="font-normal text-muted-foreground">(optional, from MarketFlow)</span></label>
-                        <input value={segmentId} onChange={(e) => setSegmentId(e.target.value)} className={inputCls} placeholder="All customers who agreed to messages" />
-                    </div>
-                )}
-                {audienceType === 'platform_tenants' && (
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-semibold">Plans <span className="font-normal text-muted-foreground">(optional, comma separated)</span></label>
-                        <input value={plans} onChange={(e) => setPlans(e.target.value)} className={inputCls} placeholder="Every plan" />
+                        <label className="text-xs font-semibold">Which tenants</label>
+                        <select value={tenantMode} onChange={(e) => setTenantMode(e.target.value as 'all' | 'pick')} className={inputCls}>
+                            <option value="all">All active tenants</option>
+                            <option value="pick">Only the tenants I pick</option>
+                        </select>
                     </div>
                 )}
             </div>
-            {audienceType === 'platform_tenants' && (
-                <p className="text-[11px] text-muted-foreground -mt-3">Each tenant gets one copy per channel: owners and admins with verified contacts first, then the business contact, then the main branch.</p>
+            {toTenants && tenantMode === 'pick' && <TenantPicker value={tenantIds} onChange={setTenantIds} />}
+            {toTenants && (
+                <div className="space-y-1.5">
+                    <label className="text-xs font-semibold">Plans <span className="font-normal text-muted-foreground">(optional, comma separated)</span></label>
+                    <input value={plans} onChange={(e) => setPlans(e.target.value)} className={inputCls} placeholder="Every plan" />
+                    <p className="text-[11px] text-muted-foreground">Each tenant gets one copy per channel: owners and admins with verified contacts first, then the business contact, then the main branch.</p>
+                </div>
             )}
+            {isCustomers && <CrmAudiencePicker value={crm} onChange={setCrm} />}
 
             <div className="space-y-1.5">
                 <label className="text-xs font-semibold">Channels</label>
@@ -163,17 +235,21 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
                 </div>
             </div>
 
-            <div className="rounded-lg border border-border bg-accent/10 p-3 text-[11px] text-muted-foreground">
-                <span className="font-semibold text-foreground">Placeholders: </span>
-                {TOKENS.map((t, i) => <span key={t.token} title={t.hint}>{i > 0 && ', '}<code>{t.token}</code></span>)}
-            </div>
+            <StarterPanel scope={scope} channels={channels} ctx={ctx} setCtx={setAiCtx} onFill={fillFromStarter}
+                onField={(f, text) => setters[f](text)} />
+
+            <PlaceholderChips onPick={tokens.insert} active={tokens.active} forTenants={toTenants} />
 
             {channels.includes('email') && (
                 <fieldset className="space-y-3 rounded-lg border border-border p-4">
                     <legend className="px-1 text-xs font-semibold">Email</legend>
-                    <input value={subject} onChange={(e) => setSubject(e.target.value)} className={inputCls} placeholder="Subject" />
-                    <textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls}
+                    <div className="flex items-center gap-2">
+                        <input {...tokens.bind('subject', subject, setSubject)} className={inputCls} placeholder="Subject" />
+                        <OptimiseButton field="email_subject" value={subject} onDone={setSubject} ctx={ctx} />
+                    </div>
+                    <textarea rows={8} {...tokens.bind('body', body, setBody)} className={inputCls}
                         placeholder={'Dear {first_name},\n\nWrite your message. Leave a blank line between paragraphs.'} />
+                    <div className="flex justify-end -mt-2"><OptimiseButton field="email_body" value={body} onDone={setBody} ctx={ctx} /></div>
                     {marketing && <p className="text-[11px] text-muted-foreground">An unsubscribe link and one-click unsubscribe headers are added for you.</p>}
                 </fieldset>
             )}
@@ -181,10 +257,13 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
             {channels.includes('sms') && (
                 <fieldset className="space-y-2 rounded-lg border border-border p-4">
                     <legend className="px-1 text-xs font-semibold">SMS</legend>
-                    <textarea rows={3} value={sms} onChange={(e) => setSms(e.target.value)} className={inputCls} placeholder="Dear {first_name}, ..." />
-                    <p className="text-[11px] text-muted-foreground">
-                        {sms.length} characters{marketing ? ', plus "Reply STOP to opt out"' : ''}. Every 160 characters (70 with emoji) is one SMS credit per person.
-                    </p>
+                    <textarea rows={3} {...tokens.bind('sms', sms, setSms)} className={inputCls} placeholder="Dear {first_name}, ..." />
+                    <div className="flex items-start justify-between gap-2">
+                        <p className="text-[11px] text-muted-foreground">
+                            {sms.length} characters{marketing ? ', plus "Reply STOP to opt out"' : ''}. Every 160 characters (70 with emoji) is one SMS credit per person.
+                        </p>
+                        <OptimiseButton field="sms" value={sms} onDone={setSms} ctx={ctx} />
+                    </div>
                 </fieldset>
             )}
 
@@ -199,7 +278,7 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
                         {marketing && ' It has a "Stop promotions" button.'}
                     </p>
                     {templateParams.includes('message') && (
-                        <textarea rows={3} value={waMessage} onChange={(e) => setWaMessage(e.target.value)} className={inputCls}
+                        <textarea rows={3} {...tokens.bind('whatsapp', waMessage, setWaMessage)} className={inputCls}
                             placeholder="Your message (no links; links go on buttons)" />
                     )}
                 </fieldset>
@@ -208,8 +287,12 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
             {channels.includes('in_app') && (
                 <fieldset className="space-y-2 rounded-lg border border-border p-4">
                     <legend className="px-1 text-xs font-semibold">Dashboard banner</legend>
-                    <input value={bannerTitle} onChange={(e) => setBannerTitle(e.target.value)} className={inputCls} placeholder="Banner title" maxLength={120} />
-                    <textarea rows={2} value={bannerSummary} onChange={(e) => setBannerSummary(e.target.value)} className={inputCls} placeholder="One or two sentences" />
+                    <div className="flex items-center gap-2">
+                        <input {...tokens.bind('banner_title', bannerTitle, setBannerTitle)} className={inputCls} placeholder="Banner title" maxLength={120} />
+                        <OptimiseButton field="banner_title" value={bannerTitle} onDone={setBannerTitle} ctx={ctx} />
+                    </div>
+                    <textarea rows={2} {...tokens.bind('banner_summary', bannerSummary, setBannerSummary)} className={inputCls} placeholder="One or two sentences" />
+                    <div className="flex justify-end -mt-1"><OptimiseButton field="banner_summary" value={bannerSummary} onDone={setBannerSummary} ctx={ctx} /></div>
                     <label className="flex items-center gap-2 text-xs">
                         Show for
                         <input type="number" min={1} max={90} value={bannerDays} onChange={(e) => setBannerDays(Number(e.target.value) || 7)} className={cn(inputCls, 'w-20')} />
@@ -227,7 +310,7 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
                 {isCustomers && marketing && (
                     <label className="flex items-start gap-2 text-xs pt-6">
                         <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} className="mt-0.5" />
-                        <span>Customers added before consent was recorded also agreed to hear from us. Without this, only customers with recorded consent get it.</span>
+                        <span>Contacts added before consent was recorded also agreed to hear from us. Without this, only people with recorded consent or who came in through a lead form get it.</span>
                     </label>
                 )}
             </div>
