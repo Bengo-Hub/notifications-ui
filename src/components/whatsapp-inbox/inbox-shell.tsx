@@ -2,9 +2,11 @@
 
 import { PushPermissionPrompt } from '@/components/push-permission-prompt';
 import { useMe } from '@/hooks/useMe';
+import { useInboxBackup } from '@/hooks/use-inbox-backup';
 import { useWhatsAppInboxStream } from '@/hooks/use-whatsapp-inbox-stream';
 import { cn } from '@/lib/utils';
 import { MessageCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ConversationList } from './conversation-list';
 import { DeviceCopySetting } from './device-copy-setting';
@@ -19,6 +21,7 @@ export function InboxShell({ conversationId }: { conversationId?: string }) {
     const router = useRouter();
     const canReply = hasPermission('notifications.whatsapp_inbox.reply');
     useWhatsAppInboxStream(conversationId);
+    const { data: backup } = useInboxBackup();
 
     if (!hasPermission('notifications.whatsapp_inbox.view')) {
         return <div className="p-12 text-center text-muted-foreground">You don&apos;t have access to the WhatsApp inbox.</div>;
@@ -44,6 +47,14 @@ export function InboxShell({ conversationId }: { conversationId?: string }) {
                         <ConversationList selectedId={conversationId} onSelect={(id) => router.push(`/whatsapp/inbox/${id}`)} />
                     </div>
                     <DeviceCopySetting />
+                    {(backup?.available || backup?.connected) && (
+                        <Link href="/whatsapp/backup" className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs hover:bg-accent/40">
+                            <span className="font-medium">Google Drive backup</span>
+                            <span className={backup.problem ? 'text-destructive' : 'text-muted-foreground'}>
+                                {backup.problem ? 'Needs attention' : backup.connected ? 'On' : 'Set up'}
+                            </span>
+                        </Link>
+                    )}
                 </aside>
                 <section className={cn('min-h-0 min-w-0 flex-1 flex-col md:flex', conversationId ? 'flex' : 'hidden')}>
                     {conversationId ? (

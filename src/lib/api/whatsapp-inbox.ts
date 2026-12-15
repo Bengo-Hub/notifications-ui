@@ -43,6 +43,27 @@ export interface WhatsAppSyncPage {
     has_more: boolean;
 }
 
+/** The Google Drive the business connected for its monthly inbox backup. */
+export interface InboxBackupStatus {
+    /** False while the server has no Google client; nothing can be connected then. */
+    available: boolean;
+    connected: boolean;
+    account?: string;
+    connected_at?: string;
+    /** Newest month stored, such as "2026-11". */
+    last_month?: string;
+    last_at?: string;
+    problem?: 'reconnect' | 'failed';
+}
+
+export const inboxBackupApi = {
+    status: () => apiClient.get<InboxBackupStatus>('/api/v1/whatsapp/inbox-backup'),
+    connect: () => apiClient.post<{ url: string }>('/api/v1/whatsapp/inbox-backup/google/connect', {}),
+    complete: (code: string, state: string) =>
+        apiClient.post<InboxBackupStatus>('/api/v1/whatsapp/inbox-backup/google/complete', { code, state }),
+    disconnect: () => apiClient.delete<void>('/api/v1/whatsapp/inbox-backup'),
+};
+
 /** The support ticket a customer message was turned into (ticketing-api owns it). */
 export interface ConvertedTicket {
     ticket_id: string;
