@@ -77,6 +77,19 @@ export default function NotificationPreferencesPage() {
     const [sort, setSort] = useState<SortState | null>(null);
 
     const handleToggle = useCallback(async (pref: NotificationPreference, enabled: boolean) => {
+        // Essential notices (order placed, receipts...) are what people wait for after they order
+        // or pay, so switching one off asks first.
+        if (!enabled && pref.class === 'essential') {
+            const { ok } = await confirm({
+                title: `Switch off "${pref.label}"?`,
+                description: activeScope === 'platform'
+                    ? 'This is an essential notice. Every business that has not made its own choice stops sending it, on every channel.'
+                    : 'This is an essential notice. The people waiting for it get nothing, by email, SMS or WhatsApp, until you switch it on again.',
+                confirmLabel: 'Switch off',
+                tone: 'destructive',
+            });
+            if (!ok) return;
+        }
         setPendingKey(pref.key);
         try {
             await update.mutateAsync({ key: pref.key, enabled });
@@ -86,7 +99,7 @@ export default function NotificationPreferencesPage() {
         } finally {
             setPendingKey(null);
         }
-    }, [update]);
+    }, [update, confirm, activeScope]);
 
     const handleSaveChannels = useCallback(async (key: string, channels: string[]) => {
         const pref = rows.find((p) => p.key === key);

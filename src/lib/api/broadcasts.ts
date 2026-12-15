@@ -108,8 +108,12 @@ export interface OccasionSettings {
     channels: Channel[];
     audience?: string;
     segment_id?: string;
+    /** CRM contact types a tenant's greeting reaches; empty means customers only. */
+    contact_types?: string[];
     send_time?: string;
     whatsapp_template?: string;
+    /** Platform catalogue only: on with auto-send for every business that has not chosen itself. */
+    tenant_default_on?: boolean;
     variants: OccasionVariant[];
 }
 

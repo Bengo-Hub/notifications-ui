@@ -216,6 +216,38 @@ function ChannelsForm({ settings }: { settings: AdminMessagingSettings }) {
     );
 }
 
+/** credits.whatsapp_auto_convert: on by default (owner, 2026-12-15). Hidden until the API reports it. */
+function AutoConvertForm({ settings }: { settings: AdminMessagingSettings }) {
+    const save = useSaveMessagingSettings();
+    const on = settings.whatsapp_auto_convert;
+    if (on === undefined) return null;
+
+    const toggle = async () => {
+        try {
+            await save.mutateAsync({ whatsapp_auto_convert: !on });
+            toast.success(`WhatsApp credit auto-convert is now ${on ? 'off' : 'on'}`);
+        } catch (err) {
+            toast.error(apiErrorMessage(err, 'Could not change auto-convert.'));
+        }
+    };
+
+    return (
+        <div className="flex items-start justify-between gap-3 border-t border-border/50 pt-4">
+            <div>
+                <p className="text-xs font-bold font-mono">credits.whatsapp_auto_convert</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                    When a business runs out of one kind of WhatsApp credit, the message uses credits from its fullest other kind
+                    at the same KES value, and its billing activity shows the move. Off, the message is not sent. A change reaches
+                    every server within a minute.
+                </p>
+            </div>
+            <Button size="sm" variant="outline" className="shrink-0" disabled={save.isPending} onClick={toggle}>
+                {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : on ? 'Switch off' : 'Switch on'}
+            </Button>
+        </div>
+    );
+}
+
 export function MessagingSettingsCard() {
     const { data, isLoading, isError, refetch } = useMessagingSettings();
     return (
@@ -246,6 +278,7 @@ export function MessagingSettingsCard() {
                 {data && <CapForm key={data.updated_at ?? 'default'} settings={data} />}
                 {data && <LowBalanceForm key={`lb-${data.updated_at ?? 'default'}`} settings={data} />}
                 {data && <ChannelsForm settings={data} />}
+                {data && <AutoConvertForm settings={data} />}
             </CardContent>
         </Card>
     );

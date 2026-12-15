@@ -8,9 +8,13 @@ import { cn } from '@/lib/utils';
 import { CalendarDays, FileText, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { OccasionAudiencePicker } from './compose-helpers';
 import { apiError, CHANNEL_LABELS, day, inputCls } from './shared';
 
 const OCCASION_CHANNELS: Channel[] = ['email', 'sms', 'whatsapp'];
+
+/** A daily occasion (customer birthdays) has no yearly date and is prepared by the planner. */
+const isDaily = (o: Occasion) => o.rule?.type === 'daily';
 
 /**
  * Yearly occasions (public holidays, Customer Service Week, the business's own dates). Each one
@@ -64,7 +68,7 @@ export function OccasionsPanel({ scope, onOpenBroadcast }: { scope: SendScope; o
                                         {o.needs_date && <Badge variant="warning">Date to confirm</Badge>}
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                        {o.next_date ? `Next: ${day(o.next_date)}` : 'No date set for the coming year'} ·{' '}
+                                        {isDaily(o) ? 'Checked every day' : o.next_date ? `Next: ${day(o.next_date)}` : 'No date set for the coming year'} ·{' '}
                                         {(o.settings.channels ?? []).map((c) => CHANNEL_LABELS[c]).join(', ') || 'No channel'} ·{' '}
                                         {o.settings.variants?.length ?? 0} wordings
                                     </p>
@@ -74,10 +78,17 @@ export function OccasionsPanel({ scope, onOpenBroadcast }: { scope: SendScope; o
                                     <label className="flex items-center gap-2 text-xs" title="Send without waiting for approval">
                                         <Switch checked={o.settings.auto_send} disabled={!o.settings.enabled} onCheckedChange={(v) => update(o, { auto_send: v })} /> Auto-send
                                     </label>
+                                    {scope === 'platform' && (
+                                        <label className="flex items-center gap-2 text-xs" title="On with auto-send for every business that has not made its own choice">
+                                            <Switch checked={o.settings.tenant_default_on === true} onCheckedChange={(v) => update(o, { tenant_default_on: v })} /> On for every business
+                                        </label>
+                                    )}
                                     <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(o)}><FileText className="h-3.5 w-3.5" /> Wording</Button>
-                                    <Button variant="outline" size="sm" className="gap-1.5" onClick={() => prepare(o)} disabled={draft.isPending}>
-                                        {draft.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Prepare this year&apos;s
-                                    </Button>
+                                    {!isDaily(o) && (
+                                        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => prepare(o)} disabled={draft.isPending}>
+                                            {draft.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Prepare this year&apos;s
+                                        </Button>
+                                    )}
                                 </div>
                             </li>
                         ))}
@@ -100,12 +111,17 @@ function OccasionEditor({ scope, occasion, onDone }: { scope: SendScope; occasio
     const [channels, setChannels] = useState<Channel[]>(occasion.settings.channels ?? ['email']);
     const [sendTime, setSendTime] = useState(occasion.settings.send_time || '09:00');
 
+    const [types, setTypes] = useState<string[]>(occasion.settings.contact_types ?? []);
+    const [segmentId, setSegmentId] = useState(occasion.settings.segment_id ?? '');
+    // Greetings set to the business's own staff have no CRM audience to choose.
+    const picksAudience = scope !== 'platform' && occasion.settings.audience !== 'tenant_users';
+
     const setVariant = (i: number, patch: Partial<OccasionVariant>) =>
         setVariants((prev) => prev.map((v, j) => (j === i ? { ...v, ...patch } : v)));
 
     const submit = async () => {
         try {
-            await save.mutateAsync({ key: occasion.key, settings: { ...occasion.settings, channels, send_time: sendTime, variants: variants.filter((v) => v.body.trim()) } });
+            await save.mutateAsync({ key: occasion.key, settings: { ...occasion.settings, ...(picksAudience ? { contact_types: types, segment_id: segmentId } : {}), channels, send_time: sendTime, variants: variants.filter((v) => v.body.trim()) } });
             toast.success('Saved');
             onDone();
         } catch (err) {
@@ -133,6 +149,7 @@ function OccasionEditor({ scope, occasion, onDone }: { scope: SendScope; occasio
                     <input type="time" value={sendTime} onChange={(e) => setSendTime(e.target.value)} className={inputCls} />
                 </label>
             </div>
+            {picksAudience && <OccasionAudiencePicker types={types} segmentId={segmentId} onTypes={setTypes} onSegment={setSegmentId} />}
             {channels.includes('whatsapp') && (
                 <p className="text-[11px] text-muted-foreground">
                     WhatsApp uses the approved template {occasion.settings.whatsapp_template || '(none for this occasion, so WhatsApp is skipped)'}; the wordings below are for email and SMS.

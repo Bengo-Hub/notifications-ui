@@ -69,6 +69,8 @@ export interface AdminMessagingSettings {
     low_balance?: { low_balance_ratio: number; low_balance_units: number };
     /** Platform switch of each credit channel; a channel that is off cannot be bought or used. SMS is off until set. */
     channels?: { channel: string; enabled: boolean; default: boolean }[];
+    /** A WhatsApp send whose own kind is empty may use credits of the fullest other kind. */
+    whatsapp_auto_convert?: boolean;
     updated_at?: string;
 }
 
@@ -79,6 +81,7 @@ export interface AdminMessagingSettingsInput {
     low_balance_units?: number;
     /** e.g. { sms: true } once an SMS provider is fully configured. */
     channels?: Record<string, boolean>;
+    whatsapp_auto_convert?: boolean;
 }
 
 export interface AdminTenantQuery {

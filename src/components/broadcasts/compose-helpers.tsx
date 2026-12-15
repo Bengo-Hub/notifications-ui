@@ -259,6 +259,35 @@ export function CrmAudiencePicker({ value, onChange }: { value: CrmFilter; onCha
     );
 }
 
+/** Who an occasion greeting reaches: contact types (customers when none is picked) and a segment. */
+export function OccasionAudiencePicker({ types, segmentId, onTypes, onSegment }: {
+    types: string[]; segmentId: string; onTypes: (v: string[]) => void; onSegment: (v: string) => void;
+}) {
+    const { data: segments = [] } = useCrmSegments();
+    return (
+        <div className="space-y-3 rounded-lg border border-border p-4">
+            <div className="space-y-1.5">
+                <p className="text-xs font-semibold">
+                    Goes to <span className="font-normal text-muted-foreground">({segmentId ? 'none picked: the whole segment' : 'none picked: customers'})</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                    {CONTACT_TYPES.map((t) => (
+                        <Chip key={t.value} on={types.includes(t.value)} onClick={() => onTypes(toggleIn(types, t.value))}>{t.label}</Chip>
+                    ))}
+                </div>
+            </div>
+            <label className="block space-y-1.5 text-xs font-semibold">
+                <span>Segment <span className="font-normal text-muted-foreground">(optional)</span></span>
+                <select value={segmentId} onChange={(e) => onSegment(e.target.value)} className={inputCls}>
+                    <option value="">No segment</option>
+                    {segments.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.member_count})</option>)}
+                </select>
+            </label>
+            <p className="text-[11px] text-muted-foreground">Only people who agreed to hear from you, and have not opted out, get it.</p>
+        </div>
+    );
+}
+
 /** Pick named tenants for a platform broadcast; an empty pick means every active tenant. */
 export function TenantPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
     const [q, setQ] = useState('');
