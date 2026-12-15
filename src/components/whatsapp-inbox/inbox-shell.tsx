@@ -50,10 +50,6 @@ export function InboxShell({ conversationId }: { conversationId?: string }) {
                         <div className="flex h-full flex-col items-center justify-center gap-3 bg-accent/10 p-8 text-center text-muted-foreground">
                             <MessageCircle className="h-12 w-12 opacity-25" />
                             <p className="text-sm">Choose a conversation to read and reply.</p>
-                            <p className="max-w-sm text-xs">
-                                Each month the previous month&apos;s messages are emailed to your admins as an archive and then
-                                removed from the inbox.
-                            </p>
                         </div>
                     )}
                 </section>
