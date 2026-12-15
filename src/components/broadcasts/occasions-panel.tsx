@@ -68,7 +68,13 @@ export function OccasionsPanel({ scope, onOpenBroadcast }: { scope: SendScope; o
                                         {o.needs_date && <Badge variant="warning">Date to confirm</Badge>}
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                        {isDaily(o) ? 'Checked every day' : o.next_date ? `Next: ${day(o.next_date)}` : 'No date set for the coming year'} ·{' '}
+                                        {isDaily(o)
+                                            ? 'Checked every day'
+                                            : o.next_date
+                                              ? `Next: ${day(o.next_date)}`
+                                              : o.expected_date
+                                                ? `Expected ${day(o.expected_date)}, sent only once the official date is entered`
+                                                : 'No date set for the coming year'} ·{' '}
                                         {(o.settings.channels ?? []).map((c) => CHANNEL_LABELS[c]).join(', ') || 'No channel'} ·{' '}
                                         {o.settings.variants?.length ?? 0} wordings
                                     </p>

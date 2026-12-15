@@ -131,6 +131,8 @@ export interface Occasion {
     settings: OccasionSettings;
     next_date?: string;
     needs_date: boolean;
+    /** Likely date while needs_date is set. Display only: nothing is sent until the official date is entered. */
+    expected_date?: string;
 }
 
 export type BroadcastAction = 'submit' | 'approve' | 'reject' | 'pause' | 'resume' | 'cancel';
