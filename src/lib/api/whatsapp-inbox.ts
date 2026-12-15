@@ -36,6 +36,13 @@ export interface WhatsAppMessagePage {
     next_before?: string;
 }
 
+/** One page of the device feed: the workspace's messages after a cursor, oldest first. */
+export interface WhatsAppSyncPage {
+    data: (WhatsAppMessage & { conversation_id: string })[];
+    next_after?: string;
+    has_more: boolean;
+}
+
 /** The support ticket a customer message was turned into (ticketing-api owns it). */
 export interface ConvertedTicket {
     ticket_id: string;
@@ -83,6 +90,12 @@ export const whatsappInboxApi = {
         return apiClient.get<WhatsAppMessagePage>(
             `/api/v1/whatsapp/conversations/${conversationId}/messages?${q.toString()}`
         );
+    },
+
+    /** Messages stored since the cursor, for the copy kept on this device. */
+    sync: (after = '', limit = 100) => {
+        const q = new URLSearchParams({ after, limit: String(limit) });
+        return apiClient.get<WhatsAppSyncPage>(`/api/v1/whatsapp/conversations/sync?${q.toString()}`);
     },
 
     markRead: (conversationId: string) =>

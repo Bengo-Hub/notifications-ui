@@ -236,6 +236,13 @@ export const useAuthStore = create<AuthState>()(
                 set({ status: 'unauthenticated', user: null, session: null, isAuthenticated: false, lastAuthenticatedAt: null });
                 setApiAccessToken(null);
 
+                // Customers' messages kept on this device go with the session. At most two seconds, so
+                // a stuck browser never holds up signing out; what is left goes at the next visit.
+                try {
+                    const { removeDeviceCopies } = await import('@/lib/inbox-device-store');
+                    await Promise.race([removeDeviceCopies(), new Promise((r) => setTimeout(r, 2000))]);
+                } catch { /* removed at the next visit to the inbox */ }
+
                 // Clear persisted storage so re-visit doesn't rehydrate stale session
                 try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* no-op */ }
                 try { sessionStorage.clear(); } catch { /* no-op */ }

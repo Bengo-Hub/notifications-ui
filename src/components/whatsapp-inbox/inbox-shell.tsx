@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { MessageCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ConversationList } from './conversation-list';
+import { DeviceCopySetting } from './device-copy-setting';
 import { Thread } from './thread';
 
 /**
@@ -42,6 +43,7 @@ export function InboxShell({ conversationId }: { conversationId?: string }) {
                     <div className="min-h-0 flex-1">
                         <ConversationList selectedId={conversationId} onSelect={(id) => router.push(`/whatsapp/inbox/${id}`)} />
                     </div>
+                    <DeviceCopySetting />
                 </aside>
                 <section className={cn('min-h-0 min-w-0 flex-1 flex-col md:flex', conversationId ? 'flex' : 'hidden')}>
                     {conversationId ? (
