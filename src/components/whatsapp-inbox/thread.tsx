@@ -68,6 +68,32 @@ export function Thread({ conversationId, canReply, onBack }: { conversationId: s
         if (el && keepFromBottom.current === null) el.scrollTop = el.scrollHeight;
     }, [newestId, conversationId]);
 
+    // The ticket links and the closed-window notice load after the messages and take up room: a
+    // reader at the bottom stays there, one who scrolled up is left alone.
+    const contentRef = useRef<HTMLDivElement>(null);
+    const atBottom = useRef(true);
+    useEffect(() => {
+        const el = scrollRef.current;
+        const content = contentRef.current;
+        if (!el || !content) return;
+        const observer = new ResizeObserver(() => {
+            if (atBottom.current && keepFromBottom.current === null) el.scrollTop = el.scrollHeight;
+        });
+        observer.observe(el);
+        observer.observe(content);
+        return () => observer.disconnect();
+    }, [convError]);
+    // A scroll event arrives late, maybe after the content grew, so a gap alone does not mean the
+    // reader left the bottom: only moving up does.
+    const lastTop = useRef(0);
+    const trackBottom = () => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const near = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        atBottom.current = near || (atBottom.current && el.scrollTop >= lastTop.current);
+        lastTop.current = el.scrollTop;
+    };
+
     // Older messages were added on top: keep the reader where they were.
     useLayoutEffect(() => {
         const el = scrollRef.current;
@@ -142,7 +168,8 @@ export function Thread({ conversationId, canReply, onBack }: { conversationId: s
                 ))}
             </div>
 
-            <div ref={scrollRef} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-accent/10 px-3 py-4 sm:px-6">
+            <div ref={scrollRef} onScroll={trackBottom} className="min-h-0 flex-1 overflow-y-auto bg-accent/10 px-3 py-4 sm:px-6">
+              <div ref={contentRef} className="space-y-1.5">
                 {thread.isLoading && (
                     <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
                 )}
@@ -183,6 +210,7 @@ export function Thread({ conversationId, canReply, onBack }: { conversationId: s
                         </Fragment>
                     );
                 })}
+              </div>
             </div>
 
             <Composer conversation={conversation} canReply={canReply} />

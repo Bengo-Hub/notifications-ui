@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import type { NotificationPreference } from '@/lib/api/settings';
 import { Loader2, Mail, MessageCircle, MessageSquare, Smartphone } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 const ALL_CHANNELS = ['email', 'sms', 'whatsapp', 'push'] as const;
 
@@ -35,11 +35,8 @@ export function ChannelSelectionModal({
     onSave: (key: string, channels: string[]) => void;
     saving: boolean;
 }) {
-    const [selected, setSelected] = useState<Set<string>>(new Set());
-
-    useEffect(() => {
-        if (pref) setSelected(new Set(pref.enabledChannels));
-    }, [pref]);
+    // The page keys this form by notification type, so each one starts from its own saved channels.
+    const [selected, setSelected] = useState<Set<string>>(() => new Set(pref?.enabledChannels));
 
     if (!pref) return null;
 

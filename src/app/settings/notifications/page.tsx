@@ -332,6 +332,7 @@ export default function NotificationPreferencesPage() {
             )}
 
             <ChannelSelectionModal
+                key={editingPref?.key ?? 'closed'}
                 pref={editingPref}
                 onClose={() => setEditingPref(null)}
                 onSave={handleSaveChannels}
