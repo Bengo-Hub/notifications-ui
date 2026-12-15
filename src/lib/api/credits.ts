@@ -63,7 +63,8 @@ export interface CreditSnapshot {
 
 export interface CreditLedgerEntry {
     id: string;
-    action: 'grant' | 'topup' | 'deduction' | 'refund' | 'adjustment' | 'overage';
+    // rebalance_out / rebalance_in: value moved between WhatsApp kinds (auto-convert or a spread).
+    action: 'grant' | 'topup' | 'deduction' | 'refund' | 'adjustment' | 'overage' | 'rebalance_out' | 'rebalance_in';
     tokens: number;
     new_balance: number;
     description?: string;

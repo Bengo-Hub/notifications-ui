@@ -30,6 +30,8 @@ const ACTION_LABEL: Record<string, string> = {
     refund: 'Refunded',
     adjustment: 'Adjustment',
     overage: 'Sent beyond credits (on your next invoice)',
+    rebalance_out: 'Moved to another kind',
+    rebalance_in: 'Moved from another kind',
 };
 
 function kes(n: number) {
