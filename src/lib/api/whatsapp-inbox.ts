@@ -12,13 +12,28 @@ export interface WhatsAppConversation {
     window_expires_at?: string;
 }
 
+/**
+ * received (inbound), or for replies the delivery state from Meta's status webhooks:
+ * sent, delivered, read, failed.
+ */
+export type WhatsAppMessageStatus = 'received' | 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | (string & {});
+
 export interface WhatsAppMessage {
     id: string;
     direction: 'inbound' | 'outbound';
+    /** Meta's message type: text, image, video, audio, document, sticker, location, contacts... */
+    message_type?: string;
     body: string;
-    status: string;
+    status: WhatsAppMessageStatus;
     created_at: string;
     sent_by_user_id?: string;
+}
+
+/** One cursor page of a thread, oldest first; next_before fetches the older page. */
+export interface WhatsAppMessagePage {
+    data: WhatsAppMessage[];
+    has_more: boolean;
+    next_before?: string;
 }
 
 /** The support ticket a customer message was turned into (ticketing-api owns it). */
@@ -47,23 +62,26 @@ export const whatsappInboxApi = {
             messageId ? { message_id: messageId } : {}
         ),
 
-    listConversations: (params?: { page?: number; limit?: number }) => {
+    /** search matches the customer's name, phone number or last message. */
+    listConversations: (params?: { page?: number; limit?: number; search?: string }) => {
         const q = new URLSearchParams();
         if (params?.page) q.set('page', String(params.page));
         if (params?.limit) q.set('limit', String(params.limit));
+        if (params?.search) q.set('search', params.search);
         const qs = q.toString();
         return apiClient.get<PaginatedResponse<WhatsAppConversation>>(
             `/api/v1/whatsapp/conversations${qs ? `?${qs}` : ''}`
         );
     },
 
-    listMessages: (conversationId: string, params?: { page?: number; limit?: number }) => {
-        const q = new URLSearchParams();
-        if (params?.page) q.set('page', String(params.page));
-        if (params?.limit) q.set('limit', String(params.limit));
-        const qs = q.toString();
-        return apiClient.get<PaginatedResponse<WhatsAppMessage>>(
-            `/api/v1/whatsapp/conversations/${conversationId}/messages${qs ? `?${qs}` : ''}`
+    getConversation: (conversationId: string) =>
+        apiClient.get<WhatsAppConversation>(`/api/v1/whatsapp/conversations/${conversationId}`),
+
+    /** The newest page when before is empty, else the page older than that message. */
+    listMessagesBefore: (conversationId: string, before = '', limit = 40) => {
+        const q = new URLSearchParams({ before, limit: String(limit) });
+        return apiClient.get<WhatsAppMessagePage>(
+            `/api/v1/whatsapp/conversations/${conversationId}/messages?${q.toString()}`
         );
     },
 

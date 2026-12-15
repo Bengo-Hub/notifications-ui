@@ -19,9 +19,9 @@ function wsUrl(token: string): string {
 }
 
 /**
- * Live-updates the WhatsApp inbox over a WebSocket — a new inbound message or a staff reply
- * anywhere in the tenant invalidates the conversation list (and the open thread, if any) so
- * TanStack Query refetches immediately instead of waiting on the polling interval. Reconnects
+ * Live-updates the WhatsApp inbox over a WebSocket. A new inbound message, a staff reply, a
+ * delivery status change or a mark read anywhere in the tenant invalidates the inbox queries, so
+ * TanStack Query refetches at once; the inbox does not poll. Reconnects
  * with backoff; sends a client ping every 25s since no nginx-ingress idle-timeout override exists
  * fleet-wide (see pos-ui's use-notification-stream.ts, the pattern this mirrors).
  */
@@ -31,8 +31,11 @@ export function useWhatsAppInboxStream(openConversationId?: string) {
     const pingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const backoffRef = useRef(RECONNECT_MIN_MS);
+    const connectedOnceRef = useRef(false);
     const openConversationRef = useRef(openConversationId);
-    openConversationRef.current = openConversationId;
+    useEffect(() => {
+        openConversationRef.current = openConversationId;
+    }, [openConversationId]);
 
     useEffect(() => {
         let cancelled = false;
@@ -49,6 +52,9 @@ export function useWhatsAppInboxStream(openConversationId?: string) {
             wsRef.current = ws;
 
             ws.onopen = () => {
+                // Events sent while the socket was down are lost, so a reconnect refetches.
+                if (connectedOnceRef.current) qc.invalidateQueries({ queryKey: whatsappInboxKeys.all() });
+                connectedOnceRef.current = true;
                 backoffRef.current = RECONNECT_MIN_MS;
                 pingRef.current = setInterval(() => {
                     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));

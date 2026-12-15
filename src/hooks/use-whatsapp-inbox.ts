@@ -1,34 +1,50 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { whatsappInboxApi } from '@/lib/api/whatsapp-inbox';
 
-// The WebSocket stream (use-whatsapp-inbox-stream.ts) drives real-time updates by invalidating
-// these queries directly — this polling interval is only a safety net for a dropped/reconnecting
-// socket, not the primary update mechanism.
-const CONVERSATIONS_POLL_MS = 60_000;
-const MESSAGES_POLL_MS = 45_000;
+// No polling: the inbox WebSocket (use-whatsapp-inbox-stream.ts) pushes every new message, reply,
+// status change and mark read, and refetches everything after a reconnect.
+
+const THREAD_PAGE_SIZE = 40;
 
 export const whatsappInboxKeys = {
     all: () => ['whatsapp-conversations'] as const,
-    list: (params?: { page?: number; limit?: number }) => [...whatsappInboxKeys.all(), 'list', params ?? {}] as const,
+    conversation: (conversationId: string) => [...whatsappInboxKeys.all(), conversationId, 'detail'] as const,
     messages: (conversationId: string) => [...whatsappInboxKeys.all(), conversationId, 'messages'] as const,
 };
 
-export function useConversations(params?: { page?: number; limit?: number }) {
-    return useQuery({
-        queryKey: whatsappInboxKeys.list(params),
-        queryFn: () => whatsappInboxApi.listConversations(params),
-        refetchInterval: CONVERSATIONS_POLL_MS,
+/** The conversation list in pages of pageSize ("Show more" calls fetchNextPage). */
+export function useConversationPages(search: string, pageSize = 30) {
+    return useInfiniteQuery({
+        queryKey: [...whatsappInboxKeys.all(), 'pages', { search, pageSize }] as const,
+        queryFn: ({ pageParam }) => whatsappInboxApi.listConversations({ page: pageParam, limit: pageSize, search: search || undefined }),
+        initialPageParam: 1,
+        getNextPageParam: (last, all) => (all.length * pageSize < last.total ? all.length + 1 : undefined),
+        placeholderData: keepPreviousData,
     });
 }
 
-export function useConversationMessages(conversationId: string, enabled = true) {
+/** One conversation for the thread header (window state, name, phone). */
+export function useConversation(conversationId?: string) {
     return useQuery({
-        queryKey: whatsappInboxKeys.messages(conversationId),
-        queryFn: () => whatsappInboxApi.listMessages(conversationId),
-        enabled: enabled && !!conversationId,
-        refetchInterval: enabled ? MESSAGES_POLL_MS : false,
+        queryKey: whatsappInboxKeys.conversation(conversationId ?? ''),
+        queryFn: () => whatsappInboxApi.getConversation(conversationId!),
+        enabled: !!conversationId,
+    });
+}
+
+/**
+ * The thread, newest page first in pages; fetchNextPage loads older messages. Use threadMessages
+ * to get one oldest-first list.
+ */
+export function useThreadMessages(conversationId?: string) {
+    return useInfiniteQuery({
+        queryKey: whatsappInboxKeys.messages(conversationId ?? ''),
+        queryFn: ({ pageParam }) => whatsappInboxApi.listMessagesBefore(conversationId!, pageParam, THREAD_PAGE_SIZE),
+        initialPageParam: '',
+        getNextPageParam: (last) => (last.has_more ? last.next_before : undefined),
+        enabled: !!conversationId,
     });
 }
 
@@ -37,7 +53,6 @@ export function useSendReply(conversationId: string) {
     return useMutation({
         mutationFn: (body: string) => whatsappInboxApi.reply(conversationId, body),
         onSuccess: () => {
-            qc.invalidateQueries({ queryKey: whatsappInboxKeys.messages(conversationId) });
             qc.invalidateQueries({ queryKey: whatsappInboxKeys.all() });
         },
     });
