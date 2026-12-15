@@ -4,7 +4,10 @@ import { Switch } from '@/components/ui/base';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useDeviceCopy, useDeviceScope, useDeviceSync } from '@/hooks/use-inbox-device-copy';
 import { whatsappInboxKeys } from '@/hooks/use-whatsapp-inbox';
-import { turnDeviceCopyOff, turnDeviceCopyOn } from '@/lib/inbox-device-store';
+import type { PaginatedResponse } from '@/lib/api/templates';
+import type { WhatsAppConversation } from '@/lib/api/whatsapp-inbox';
+import { saveConversations, turnDeviceCopyOff, turnDeviceCopyOn } from '@/lib/inbox-device-store';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useState } from 'react';
 
 /** "Keep messages on this device": off until someone switches it on here. */
@@ -12,6 +15,7 @@ export function DeviceCopySetting() {
     const scope = useDeviceScope();
     const on = !!useDeviceCopy();
     const sync = useDeviceSync(whatsappInboxKeys.all());
+    const qc = useQueryClient();
     const { confirm, dialog } = useConfirm();
     const [problem, setProblem] = useState('');
 
@@ -37,6 +41,11 @@ export function DeviceCopySetting() {
         if (!ok) return;
         if (next) {
             turnDeviceCopyOn(scope);
+            // The list on screen was loaded before the copy was on. Later loads store themselves.
+            const list = qc
+                .getQueriesData<InfiniteData<PaginatedResponse<WhatsAppConversation>>>({ queryKey: [...whatsappInboxKeys.all(), 'pages'] })
+                .find(([key]) => !(key[2] as { search?: string }).search)?.[1]?.pages[0];
+            if (list) await saveConversations(scope, list).catch((err) => console.warn('inbox copy on this device:', err));
             // Asks the browser not to clear the copy when the disk is nearly full. It may refuse.
             navigator.storage?.persist?.().catch(() => undefined);
             return;
