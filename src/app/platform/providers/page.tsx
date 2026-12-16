@@ -5,7 +5,7 @@ import { usePlatformProviders, useTestPlatformProvider } from '@/hooks/use-setti
 import { settingsApi } from '@/lib/api/settings';
 import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, ChevronDown, Globe, Loader2, Lock, Mail, MessageCircle, MessageSquare, RefreshCw, Save, Server, Settings2, Shield } from 'lucide-react';
+import { Bell, ChevronDown, Globe, HardDriveUpload, Loader2, Lock, Mail, MessageCircle, MessageSquare, RefreshCw, Save, Server, Settings2, Shield } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -46,6 +46,12 @@ const PROVIDER_FIELDS: Record<string, { key: string; label: string; type: string
         { key: 'app_id', label: 'WhatsApp App ID', type: 'text', placeholder: 'App Dashboard > App settings > Basic' },
         { key: 'app_secret', label: 'WhatsApp App Secret', type: 'password', placeholder: 'Leave empty to keep current value' },
     ],
+    // The Google client businesses connect their own Drive through (monthly inbox backup).
+    google_drive: [
+        { key: 'client_id', label: 'Client ID', type: 'text', placeholder: '...apps.googleusercontent.com' },
+        { key: 'client_secret', label: 'Client Secret', type: 'password', placeholder: 'Leave empty to keep current value' },
+        { key: 'redirect_url', label: 'Redirect URL', type: 'text', placeholder: 'The same address as in Google Cloud' },
+    ],
 };
 
 const CHANNEL_COLOR_CLASSES: Record<string, string> = {
@@ -59,6 +65,7 @@ const FIELD_DEFAULTS: Record<string, string> = {
     port: '587',
     start_tls: 'true',
     host: 'smtp.gmail.com',
+    redirect_url: 'https://notifications.codevertexafrica.com/whatsapp/backup',
 };
 
 const CHANNELS = [
@@ -87,7 +94,16 @@ const CHANNELS = [
             { name: 'fcm', label: 'Firebase Cloud Messaging' },
         ],
     },
+    {
+        id: 'inbox_backup', name: 'WhatsApp inbox backup', icon: HardDriveUpload, color: 'blue',
+        providers: [
+            { name: 'google_drive', label: 'Google Drive' },
+        ],
+    },
 ];
+
+// Nothing to send a test message through.
+const UNTESTABLE = ['push', 'inbox_backup'];
 
 function ProviderConfigForm({ channelId, providerName, onConfigured }: {
     channelId: string;
@@ -271,7 +287,7 @@ export default function PlatformProvidersPage() {
                                                     </Badge>
                                                 </div>
                                                 <div className="flex items-center gap-2 flex-wrap">
-                                                    {p && pid != null && channelId !== 'push' && (
+                                                    {p && pid != null && !UNTESTABLE.includes(channelId) && (
                                                         <>
                                                             {isTestModal ? (
                                                                 <div className="flex items-center gap-2 flex-wrap">
