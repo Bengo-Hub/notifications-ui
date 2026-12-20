@@ -7,7 +7,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ThemeToggle } from './theme-toggle';
 import { useVisibleServices, serviceTagsFromAccessToken, AppSwitcherGrid, AppSwitcherTrigger, type ServiceKey } from '@bengo-hub/shared-ui-lib/app-switcher';
-import { AccountPanel } from '@bengo-hub/shared-ui-lib/account-panel';
+import { AccountPanel, ANY_SERVICE } from '@bengo-hub/shared-ui-lib/account-panel';
+
+const AUTH_API_URL =
+    process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_SSO_URL || 'https://sso.codevertexafrica.com';
 
 // notifications-ui never wired the shared app-switcher before — this is its first adoption.
 // No [orgSlug] route segment exists here (this app isn't per-tenant URL-scoped), so orgSlug
@@ -43,6 +46,7 @@ export function Header({ onMenuClick }: HeaderProps) {
     const session = useAuthStore((state) => state.session);
     const status = useAuthStore((state) => state.status);
     const logout = useAuthStore((state) => state.logout);
+    const redirectToSSO = useAuthStore((state) => state.redirectToSSO);
     const [profileOpen, setProfileOpen] = useState(false);
     const isAuthenticated = !!user && status === 'authenticated';
     const name = displayName(user);
@@ -112,6 +116,16 @@ export function Header({ onMenuClick }: HeaderProps) {
                             onClose={() => setProfileOpen(false)}
                             user={{ name, email: user?.email ?? '' }}
                             onSignOut={() => { setProfileOpen(false); void logout(); }}
+                            // Notifications is platform-wide: listed when the person owns or administers two
+                            // or more organisations; switching signs in again for that organisation.
+                            orgSwitcher={{
+                                authApiBase: AUTH_API_URL,
+                                getAccessToken: () => useAuthStore.getState().session?.accessToken,
+                                service: ANY_SERVICE,
+                                currentSlug: orgSlug,
+                                userKey: (user as any)?.id ?? (user as any)?.email ?? null,
+                                onSwitch: (slug: string) => void redirectToSSO('/dashboard', slug),
+                            }}
                         >
                             <div className="flex flex-col gap-3">
                                 <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
