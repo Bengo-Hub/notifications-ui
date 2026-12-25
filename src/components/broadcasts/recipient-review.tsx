@@ -164,7 +164,7 @@ export function RecipientReview({ broadcast, editable }: { broadcast: Broadcast;
                     </Button>
                 )}
             </div>
-            <p className="text-[11px] text-muted-foreground">Addresses are partly hidden. Only people with a verified email or a valid phone are listed: email goes to those with a verified email, WhatsApp (or SMS when WhatsApp is off) to those with only a valid phone, and every channel when both are valid. People who opted out or gave no consent are never sent to, ticked or not.</p>
+            <p className="text-[11px] text-muted-foreground">Addresses are partly hidden. Everyone in the audience is listed. Email goes to those with a valid email, WhatsApp (or SMS when WhatsApp is off) to those with a valid phone, and every channel when both are valid. A channel someone cannot get says why, for example "no email on file": add WhatsApp to reach people who only gave a phone. People who opted out or gave no consent are never sent to, ticked or not.</p>
         </div>
     );
 }
