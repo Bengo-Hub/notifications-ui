@@ -125,6 +125,8 @@ export interface WhatsAppRegistrationState {
     code_verification_status?: string;
     /** Not registered and not verified: verify it with a code before registering. */
     needs_verification?: boolean;
+    /** No number of its own: messages go out from the shared Codevertex number. */
+    shared_number?: boolean;
 }
 
 /** Link or Re-register refused because Meta wants the number verified again (133006). */

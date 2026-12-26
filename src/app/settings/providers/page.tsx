@@ -17,6 +17,7 @@ import { needsWhatsAppVerification, whatsappApi, whatsappErrorMessage, type What
 import { settingsApi } from '@/lib/api/settings';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
+import { useOutletFilterStore } from '@/store/outlet-filter';
 import { useTenantFilterStore } from '@/store/tenant-filter';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -393,13 +394,14 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
     // A number linked here can still be missing on Meta (deregistered): ask Meta, so the panel says so
     // and offers Re-register number instead of showing it as connected. An answer for another number
     // (before a switch) is ignored.
+    const outletId = useOutletFilterStore((s) => s.selectedOutlet?.id ?? '');
     useEffect(() => {
         let live = true;
-        if (!connectedPhoneId) return;
         whatsappApi.registration().then((r) => { if (live) setRegistration(r); }).catch(() => {});
         return () => { live = false; };
-    }, [connectedPhoneId]);
+    }, [connectedPhoneId, outletId]);
     const registration = loadedRegistration?.phone_number_id === connectedPhoneId ? loadedRegistration : null;
+    const usesShared = !connectedPhoneId && !unlinkedPhoneId && loadedRegistration?.shared_number === true;
     const notRegistered = !!connectedPhoneId && registration?.known === true && !registration.registered;
     // Meta wants the number verified with a code again (133006 on Re-register, or its live state).
     const [verifyAsked, setVerifyAsked] = useState('');
@@ -489,6 +491,11 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                                 account, so nothing can be sent from it yet. Codevertex has to link it from our portfolio (phone
                                 number ID and WhatsApp account ID), or you can connect it with the button.
                             </span>
+                        ) : usesShared ? (
+                            <>
+                                Your messages go out from the shared Codevertex number, paid from your WhatsApp
+                                credits. Connect your own number to send under your business name.
+                            </>
                         ) : (
                             <>
                                 Register your own WhatsApp number in a few clicks. When Meta asks for a business
@@ -802,7 +809,10 @@ export default function ProvidersPage() {
     const [loadingSettings, setLoadingSettings] = useState<string | null>(null);
     const [savingSettings, setSavingSettings] = useState<string | null>(null);
     const selectedTenantId = useTenantFilterStore((s) => s.selectedTenant?.id ?? '');
-    const tenantRef = useRef(selectedTenantId);
+    const selectedOutletId = useOutletFilterStore((s) => s.selectedOutlet?.id ?? '');
+    // What the loaded settings belong to: a tenant or outlet switch loads them again.
+    const scopeKey = `${selectedTenantId}|${selectedOutletId}`;
+    const tenantRef = useRef(scopeKey);
 
     // Push (FCM) is platform-level — managed at /platform/providers by superadmin
     const channels = [
@@ -932,8 +942,8 @@ export default function ProvidersPage() {
     // Switching tenant drops the settings loaded for the previous one and loads the new tenant's own.
     // They used to stay cached, so with Hadia picked the panel showed the platform's phone number.
     useEffect(() => {
-        if (tenantRef.current === selectedTenantId) return;
-        tenantRef.current = selectedTenantId;
+        if (tenantRef.current === scopeKey) return;
+        tenantRef.current = scopeKey;
         setProviderSettings({});
         setSavedProviderSettings({});
         setInheritedSettings({});
@@ -944,7 +954,7 @@ export default function ProvidersPage() {
             if (type && name) loadProviderSettings(type, name, true);
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedTenantId]);
+    }, [scopeKey]);
 
     // Load settings when a provider is active
     useEffect(() => {

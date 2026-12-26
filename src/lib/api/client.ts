@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { useOutletFilterStore } from '@/store/outlet-filter';
 import { useTenantFilterStore } from '@/store/tenant-filter';
 
 // Must point to notifications API host (not the UI host). NEXT_PUBLIC_* are inlined at build time.
@@ -37,7 +38,8 @@ class ApiClient {
     private instance: AxiosInstance;
     private accessToken: string | null = null;
 
-    constructor(baseURL: string) {
+    // sendsOutlet: only notifications-api is asked about one outlet.
+    constructor(baseURL: string, private readonly sendsOutlet = false) {
         this.instance = axios.create({
             baseURL,
             headers: {
@@ -66,6 +68,11 @@ class ApiClient {
         // tenant's behalf across billing/providers/settings/etc — mirrors subscriptions-ui's
         // identical mechanism. That selection takes priority over the owner's own tenant when
         // present.
+        const outletId = this.sendsOutlet ? useOutletFilterStore.getState().selectedOutlet?.id : undefined;
+        if (outletId) {
+            config.headers['X-Outlet-ID'] = outletId;
+        }
+
         const isPlatformOwner = localStorage.getItem('is_platform_owner') === 'true';
         const goPlatformWide = isPlatformOwner && platformScope;
 
@@ -162,7 +169,7 @@ class ApiClient {
     }
 }
 
-export const apiClient = new ApiClient(apiBaseUrl);
+export const apiClient = new ApiClient(apiBaseUrl, true);
 
 /** Client for subscriptions-api (credits, bundles, plans). Same auth and tenant headers. */
 export const subscriptionsClient = new ApiClient(subscriptionsBaseUrl);
