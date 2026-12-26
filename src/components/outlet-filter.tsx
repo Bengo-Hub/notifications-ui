@@ -38,23 +38,29 @@ function outletLimitOf(accessToken: string): string[] {
     }
 }
 
-/** Outlet picker in the top nav, shown when the business has more than one outlet. */
-export function OutletFilter({ className }: { className?: string }) {
+/** The outlets of the business being looked at. */
+export function useTenantOutlets() {
     const user = useAuthStore((s) => s.user) as any;
     const accessToken = useAuthStore((s) => s.session?.accessToken) ?? '';
     const pickedTenant = useTenantFilterStore((s) => s.selectedTenant);
-    const { selectedOutlet, selectOutlet } = useOutletFilterStore();
-    const queryClient = useQueryClient();
-
-    const limit = useMemo(() => outletLimitOf(accessToken), [accessToken]);
     const slug: string = (user?.isPlatformOwner && pickedTenant?.slug) || user?.tenantSlug || '';
-
     const { data: outlets = [], isSuccess } = useQuery({
         queryKey: ['outlet_list', slug],
         queryFn: () => fetchOutlets(accessToken, slug),
         enabled: !!accessToken && !!slug,
         staleTime: 5 * 60_000,
     });
+    return { outlets, isSuccess };
+}
+
+/** Outlet picker in the top nav, shown when the business has more than one outlet. */
+export function OutletFilter({ className }: { className?: string }) {
+    const accessToken = useAuthStore((s) => s.session?.accessToken) ?? '';
+    const { selectedOutlet, selectOutlet } = useOutletFilterStore();
+    const queryClient = useQueryClient();
+
+    const limit = useMemo(() => outletLimitOf(accessToken), [accessToken]);
+    const { outlets, isSuccess } = useTenantOutlets();
 
     // Another tenant's outlet must not stay picked, and someone limited to outlets always has one
     // of theirs picked, since the API answers with one outlet only.

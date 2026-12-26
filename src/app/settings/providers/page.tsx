@@ -1,5 +1,6 @@
 'use client';
 
+import { useTenantOutlets } from '@/components/outlet-filter';
 import { WhatsAppBusinessProfileSection } from '@/components/settings/whatsapp-business-profile';
 import { Badge, Button, Card, CardContent, Switch } from '@/components/ui/base';
 import {
@@ -176,6 +177,7 @@ function InheritedSettingsPanel({ fields, inherited, onCustomize }: {
 function TestConnectionSection({ channelId, providerName }: { channelId: string; providerName: string }) {
     const [to, setTo] = useState('');
     const testMutation = useTestTenantProvider();
+    const outletName = useOutletFilterStore((s) => s.selectedOutlet?.name);
     const requiresTo = channelId === 'email';
 
     const handleTest = () => {
@@ -212,6 +214,7 @@ function TestConnectionSection({ channelId, providerName }: { channelId: string;
             {!requiresTo && (
                 <p className="text-[11px] text-muted-foreground">
                     Leave the recipient blank to just verify the credentials (account balance / number status) without sending a real message, where supported.
+                    {channelId === 'whatsapp' && outletName && <> The test goes out as messages for <strong>{outletName}</strong> do.</>}
                 </p>
             )}
             {result && (
@@ -224,7 +227,7 @@ function TestConnectionSection({ channelId, providerName }: { channelId: string;
                         <p className="font-semibold">{result.success ? (result.message ?? 'Connection verified') : (result.error ?? 'Test failed')}</p>
                         {result.info && (
                             <div className="font-mono text-[11px] opacity-80 space-y-0.5">
-                                {Object.entries(result.info).map(([k, v]) => (
+                                {Object.entries(result.info).filter(([, v]) => v != null && typeof v !== 'object').map(([k, v]) => (
                                     <div key={k}>{k}: {String(v)}</div>
                                 ))}
                             </div>
@@ -388,18 +391,22 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
     const isPlatformOwner = useAuthStore((s) => s.user?.isPlatformOwner === true);
     const [disconnecting, setDisconnecting] = useState(false);
     const [releaseOnMeta, setReleaseOnMeta] = useState(false);
-    const [loadedRegistration, setRegistration] = useState<WhatsAppRegistrationState | null>(null);
+    const [lastRegistration, setRegistration] = useState<WhatsAppRegistrationState | null>(null);
+    const [registrationOutlet, setRegistrationOutlet] = useState('');
     const [reregistering, setReregistering] = useState(false);
 
     // A number linked here can still be missing on Meta (deregistered): ask Meta, so the panel says so
     // and offers Re-register number instead of showing it as connected. An answer for another number
-    // (before a switch) is ignored.
-    const outletId = useOutletFilterStore((s) => s.selectedOutlet?.id ?? '');
+    // or outlet (before a switch) is ignored.
+    const outlet = useOutletFilterStore((s) => s.selectedOutlet);
+    const outletId = outlet?.id ?? '';
+    const { outlets } = useTenantOutlets();
     useEffect(() => {
         let live = true;
-        whatsappApi.registration().then((r) => { if (live) setRegistration(r); }).catch(() => {});
+        whatsappApi.registration().then((r) => { if (live) { setRegistration(r); setRegistrationOutlet(outletId); } }).catch(() => {});
         return () => { live = false; };
     }, [connectedPhoneId, outletId]);
+    const loadedRegistration = registrationOutlet === outletId ? lastRegistration : null;
     const registration = loadedRegistration?.phone_number_id === connectedPhoneId ? loadedRegistration : null;
     const usesShared = !connectedPhoneId && !unlinkedPhoneId && loadedRegistration?.shared_number === true;
     const notRegistered = !!connectedPhoneId && registration?.known === true && !registration.registered;
@@ -411,7 +418,7 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
     // Meta unless releasing it is ticked, so it can be connected or linked again at once.
     const disconnect = async () => {
         const { ok } = await confirm({
-            title: 'Disconnect this WhatsApp number?',
+            title: outlet ? `Disconnect the WhatsApp number of ${outlet.name}?` : 'Disconnect this WhatsApp number?',
             description: releaseOnMeta
                 ? 'Messages stop going out from this number straight away. We also release the number from Cloud API on Meta (never one another business still uses) and remove it here.'
                 : 'Messages stop going out from this number straight away and it is removed here. The number stays registered on Meta, so it can be linked again at once.',
@@ -484,7 +491,10 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                                 sent from it. {isPlatformOwner ? 'Use Re-register number.' : 'Ask Codevertex support to register it again.'}
                             </span>
                         ) : connectedPhoneId ? (
-                            <>Your messages go out from your own number (Phone Number ID <span className="font-mono">{connectedPhoneId}</span>).</>
+                            <>
+                                {outlet ? <>Messages for <strong>{outlet.name}</strong> go out from its own number</> : <>Your messages go out from your own number</>}
+                                {' '}(Phone Number ID <span className="font-mono">{connectedPhoneId}</span>).
+                            </>
                         ) : unlinkedPhoneId ? (
                             <span className="text-amber-600">
                                 Phone Number ID <span className="font-mono">{unlinkedPhoneId}</span> was saved without its WhatsApp
@@ -496,6 +506,17 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                                 Your messages go out from the shared Codevertex number, paid from your WhatsApp
                                 credits. Connect your own number to send under your business name.
                             </>
+                        ) : outlet && loadedRegistration?.outlet_sends_as_itself ? (
+                            <span className="text-amber-600">
+                                <strong>{outlet.name}</strong> sends only as itself and has no number yet, so none of its
+                                WhatsApp messages go out. Connect a number for it here.
+                            </span>
+                        ) : outlet && loadedRegistration?.business_phone_number_id ? (
+                            <>
+                                <strong>{outlet.name}</strong> has no number of its own, so its messages go out from the
+                                business&apos;s number (Phone Number ID <span className="font-mono">{loadedRegistration.business_phone_number_id}</span>).
+                                Connect one here to give it its own.
+                            </>
                         ) : (
                             <>
                                 Register your own WhatsApp number in a few clicks. When Meta asks for a business
@@ -505,6 +526,15 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                             </>
                         )}
                     </p>
+                    {outlets.length > 1 && (
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                            {outlet ? (
+                                <>What you change here is for <strong>{outlet.name}</strong> only. Other outlets keep their own numbers.</>
+                            ) : (
+                                <>This is the number of the whole business, used by every outlet without one of its own. To give an outlet its own number, pick that outlet at the top first.</>
+                            )}
+                        </p>
+                    )}
                 </div>
                 <Button
                     type="button"
@@ -590,6 +620,8 @@ const PLATFORM_TENANT_SLUG = 'codevertex';
 function WhatsAppManagedLinkSection({ onLinked }: { onLinked?: () => void }) {
     const isPlatformOwner = useAuthStore((s) => s.user?.isPlatformOwner === true);
     const selectedTenant = useTenantFilterStore((s) => s.selectedTenant);
+    const outlet = useOutletFilterStore((s) => s.selectedOutlet);
+    const { outlets } = useTenantOutlets();
     const [phoneNumberId, setPhoneNumberId] = useState('');
     const [wabaId, setWabaId] = useState('');
     const [linking, setLinking] = useState(false);
@@ -641,9 +673,11 @@ function WhatsAppManagedLinkSection({ onLinked }: { onLinked?: () => void }) {
                     Messages then go out from that number with the platform&apos;s access.
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                    {toPlatform
+                    {outlet
+                        ? <>Links to the outlet <strong>{outlet.name}</strong>{selectedTenant && <> of {selectedTenant.name}</>} only.</>
+                        : toPlatform
                         ? <>Links to the platform (<strong>Codevertex</strong>), for the platform&apos;s own number. To link a business&apos;s number, pick it in the tenant switcher first.</>
-                        : <>Links to <strong>{selectedTenant?.name}</strong>.</>}
+                        : <>Links to <strong>{selectedTenant?.name}</strong>{outlets.length > 1 && ' as a whole. For one outlet, pick it at the top first'}.</>}
                 </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -820,7 +854,7 @@ export default function ProvidersPage() {
         { id: 'sms', name: 'SMS', icon: MessageSquare, description: 'Africa\'s Talking', color: 'green' },
         {
             id: 'whatsapp', name: 'WhatsApp', icon: MessageCircle,
-            description: 'Add your own WhatsApp Business phone number (Meta Cloud API). Optional — without one, sends use the platform\'s shared number.',
+            description: 'Your own WhatsApp Business phone number (Meta Cloud API). Each outlet can have its own.',
             color: 'green',
         },
     ];
@@ -1005,6 +1039,9 @@ export default function ProvidersPage() {
                                             </div>
                                         </div>
                                         <p className="text-sm text-muted-foreground leading-relaxed">{channel.description}</p>
+                                        {selectedOutletId && channel.id !== 'whatsapp' && (
+                                            <p className="text-[11px] text-muted-foreground mt-2">Set for the whole business, not per outlet.</p>
+                                        )}
                                     </div>
 
                                     <div className="p-6 flex-1 bg-card">
@@ -1114,7 +1151,7 @@ export default function ProvidersPage() {
                                                         onFieldChange={(key, value) => updateSettingField(channel.id, config.provider_name, key, value)}
                                                         onSave={() => handleSaveSettings(channel.id, config.provider_name)}
                                                     />}
-                                                    <TestConnectionSection channelId={channel.id} providerName={config.provider_name} />
+                                                    <TestConnectionSection key={scopeKey} channelId={channel.id} providerName={config.provider_name} />
                                                 </>}
                                             </div>
                                         ) : (

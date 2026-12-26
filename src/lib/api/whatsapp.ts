@@ -127,6 +127,10 @@ export interface WhatsAppRegistrationState {
     needs_verification?: boolean;
     /** No number of its own: messages go out from the shared Codevertex number. */
     shared_number?: boolean;
+    /** The picked outlet has no number: true when nothing goes out for it until one is linked. */
+    outlet_sends_as_itself?: boolean;
+    /** The picked outlet has no number and sends from the business's: that number, '' when there is none. */
+    business_phone_number_id?: string;
 }
 
 /** Link or Re-register refused because Meta wants the number verified again (133006). */
