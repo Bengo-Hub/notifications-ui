@@ -17,16 +17,16 @@ export interface ProviderSetting {
 }
 
 /**
- * A tenant's own settings for one provider. When the tenant has no account of its own and sends
- * with the platform's (Platform > Providers), inherited_from is "platform", effective holds the
- * non-secret values in force (the platform account's host and username only for a platform owner)
- * and inherited_keys names the keys of effective that come from the platform.
+ * The settings a business, or the picked outlet, saved itself for one provider. Without an account
+ * of its own inherited_from says whose is used: "business" (an outlet of a business that has one) or
+ * "platform" (Platform > Providers). effective then holds the non-secret values in force (the
+ * account's host and username only for a platform owner) and inherited_keys names the inherited ones.
  */
 export interface ProviderSettingsResponse {
     provider_type: string;
     provider_name: string;
     settings: Record<string, string>;
-    inherited_from?: 'platform';
+    inherited_from?: 'business' | 'platform';
     effective?: Record<string, string>;
     inherited_keys?: string[];
 }
@@ -78,6 +78,13 @@ export const settingsApi = {
 
     saveProviderSettings: (body: { provider_type: string; provider_name: string; settings: Record<string, string> }) =>
         apiClient.post<{ message: string }>('/api/v1/providers/settings', body),
+
+    // Removes the email or SMS settings this business (or the picked outlet) saved itself, so it uses
+    // the account above it again.
+    resetProviderSettings: (providerType: string, providerName: string) =>
+        apiClient.delete<{ message: string; removed: boolean }>(
+            `/api/v1/providers/settings?provider_type=${providerType}&provider_name=${providerName}`
+        ),
 
     testProvider: (body: { provider_type: string; provider_name: string; to?: string }) =>
         apiClient.post<TestProviderResult>('/api/v1/providers/test', body),

@@ -120,26 +120,33 @@ function ProviderSettingsForm({ fields, settings, savedSettings, isLoading, isSa
     );
 }
 
-type InheritedProviderSettings = { effective: Record<string, string>; keys: string[] };
+type InheritedProviderSettings = { from: 'business' | 'platform'; effective: Record<string, string>; keys: string[] };
 
-// The values a tenant without its own account sends with: the platform's account (Platform >
-// Providers), read only. Secrets never reach the page; a tenant other than a platform owner gets
-// only the sender values, so the account rows it cannot see are left out rather than shown empty.
-function InheritedSettingsPanel({ fields, inherited, onCustomize }: {
+// The values a business or outlet without its own account sends with: the business's account, or the
+// platform's (Platform > Providers), read only. Secrets never reach the page; anyone but a platform
+// owner gets only the sender values, so the account rows they cannot see are left out rather than
+// shown empty.
+function InheritedSettingsPanel({ fields, inherited, outletName, onCustomize }: {
     fields: { key: string; label: string; type: string; placeholder: string }[];
     inherited: InheritedProviderSettings;
+    outletName?: string;
     onCustomize: () => void;
 }) {
     const isPlatformOwner = useAuthStore((s) => s.user?.isPlatformOwner === true);
+    const fromBusiness = inherited.from === 'business';
     const shown = fields.filter((f) => f.type !== 'banner' && f.type !== 'password' && f.type !== 'switch'
         && (isPlatformOwner || inherited.effective[f.key] !== undefined));
     return (
         <div className="space-y-4">
             <div className="rounded-lg bg-primary/10 border border-primary/30 p-3 text-xs text-foreground leading-relaxed flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Lock className="h-3 w-3 text-primary shrink-0" />
-                <span className="font-bold text-primary">Inherited from Platform &gt; Providers.</span>
-                <span>This organization has no account of its own here, so messages go out through the platform&apos;s.</span>
-                {isPlatformOwner && (
+                <span className="font-bold text-primary">
+                    {fromBusiness ? 'Inherited from the business.' : <>Inherited from Platform &gt; Providers.</>}
+                </span>
+                <span>
+                    {outletName ?? 'This organization'} has no account of its own here, so messages go out through the {fromBusiness ? 'business' : 'platform'}&apos;s.
+                </span>
+                {isPlatformOwner && !fromBusiness && (
                     <Link href="/platform/providers" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
                         Open Platform &gt; Providers <ExternalLink className="h-3 w-3" />
                     </Link>
@@ -149,13 +156,13 @@ function InheritedSettingsPanel({ fields, inherited, onCustomize }: {
                 <dl className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {shown.map((field) => {
                         const value = inherited.effective[field.key];
-                        const fromPlatform = inherited.keys.includes(field.key);
+                        const isInherited = inherited.keys.includes(field.key);
                         return (
                             <div key={field.key} className="space-y-1.5 min-w-0">
                                 <dt className="text-xs font-bold text-muted-foreground flex items-center gap-1">
                                     <Globe className="h-3 w-3" />
                                     {field.label}
-                                    {value !== undefined && !fromPlatform && <Badge variant="outline" className="text-[10px] ml-1">This organization</Badge>}
+                                    {value !== undefined && !isInherited && <Badge variant="outline" className="text-[10px] ml-1">{outletName ? 'This outlet' : 'This organization'}</Badge>}
                                 </dt>
                                 <dd className={cn('w-full bg-muted/30 p-2.5 rounded-lg border border-border text-sm font-mono break-all', value === undefined && 'text-muted-foreground italic font-sans')}>
                                     {value ?? 'Not set'}
@@ -167,7 +174,7 @@ function InheritedSettingsPanel({ fields, inherited, onCustomize }: {
             )}
             <div className="pt-2 flex justify-end">
                 <Button size="sm" variant="outline" className="gap-2" onClick={onCustomize}>
-                    Use custom settings for this tenant
+                    {outletName ? 'Give this outlet its own account' : 'Use custom settings for this tenant'}
                 </Button>
             </div>
         </div>
@@ -214,7 +221,12 @@ function TestConnectionSection({ channelId, providerName }: { channelId: string;
             {!requiresTo && (
                 <p className="text-[11px] text-muted-foreground">
                     Leave the recipient blank to just verify the credentials (account balance / number status) without sending a real message, where supported.
-                    {channelId === 'whatsapp' && outletName && <> The test goes out as messages for <strong>{outletName}</strong> do.</>}
+                    {channelId === 'sms' && ' A real test SMS uses one SMS credit.'}
+                </p>
+            )}
+            {outletName && (
+                <p className="text-[11px] text-muted-foreground">
+                    The test goes out as messages for <strong>{outletName}</strong> do.
                 </p>
             )}
             {result && (
@@ -836,14 +848,17 @@ export default function ProvidersPage() {
     const [saving, setSaving] = useState<string | null>(null);
     const [providerSettings, setProviderSettings] = useState<Record<string, Record<string, string>>>({});
     const [savedProviderSettings, setSavedProviderSettings] = useState<Record<string, Record<string, string>>>({});
-    // Per provider, the platform's settings in force when this tenant has no account of its own, and
-    // whether the user chose to enter the tenant's own instead (the editable form).
+    // Per provider, the business's or platform's settings in force when this business or outlet has no
+    // account of its own, and whether the user chose to enter its own instead (the editable form).
     const [inheritedSettings, setInheritedSettings] = useState<Record<string, InheritedProviderSettings | undefined>>({});
     const [customSettings, setCustomSettings] = useState<Record<string, boolean>>({});
     const [loadingSettings, setLoadingSettings] = useState<string | null>(null);
     const [savingSettings, setSavingSettings] = useState<string | null>(null);
     const selectedTenantId = useTenantFilterStore((s) => s.selectedTenant?.id ?? '');
     const selectedOutletId = useOutletFilterStore((s) => s.selectedOutlet?.id ?? '');
+    const selectedOutletName = useOutletFilterStore((s) => s.selectedOutlet?.name);
+    const { outlets } = useTenantOutlets();
+    const { confirm, dialog } = useConfirm();
     // What the loaded settings belong to: a tenant or outlet switch loads them again.
     const scopeKey = `${selectedTenantId}|${selectedOutletId}`;
     const tenantRef = useRef(scopeKey);
@@ -927,8 +942,8 @@ export default function ProvidersPage() {
             const loaded = res.settings ?? {};
             setProviderSettings(prev => ({ ...prev, [settingsKey]: loaded }));
             setSavedProviderSettings(prev => ({ ...prev, [settingsKey]: { ...loaded } }));
-            const inherited = res.inherited_from === 'platform'
-                ? { effective: res.effective ?? {}, keys: res.inherited_keys ?? [] }
+            const inherited = res.inherited_from
+                ? { from: res.inherited_from, effective: res.effective ?? {}, keys: res.inherited_keys ?? [] }
                 : undefined;
             setInheritedSettings(prev => ({ ...prev, [settingsKey]: inherited }));
         } catch {
@@ -960,6 +975,32 @@ export default function ProvidersPage() {
         } catch (error: any) {
             const msg = error?.response?.data?.error || 'Failed to save settings';
             toast.error(msg);
+        } finally {
+            setSavingSettings(null);
+        }
+    };
+
+    // Drops what this business or outlet saved itself, so the account above it is used again.
+    const handleResetSettings = async (providerType: string, providerName: string) => {
+        const settingsKey = `${providerType}:${providerName}`;
+        const above = selectedOutletId ? "the business's account (or the platform's when the business has none)" : "the platform's account";
+        const { ok } = await confirm({
+            title: `Remove the saved ${providerType === 'sms' ? 'SMS' : 'email'} settings of ${selectedOutletName ?? 'this business'}?`,
+            description: `The saved values, password or API key included, are deleted and cannot be brought back. Messages then go out through ${above}.`,
+            confirmLabel: 'Remove',
+            tone: 'destructive',
+        });
+        if (!ok) return;
+        try {
+            setSavingSettings(settingsKey);
+            await settingsApi.resetProviderSettings(providerType, providerName);
+            toast.success('Settings removed');
+            setCustomSettings(prev => ({ ...prev, [settingsKey]: false }));
+            // An outlet's own choice of provider goes with its settings.
+            void queryClient.invalidateQueries({ queryKey: settingsKeys.tenantProviders() });
+            loadProviderSettings(providerType, providerName, true);
+        } catch (error: any) {
+            toast.error(error?.response?.data?.error || 'Could not remove the settings');
         } finally {
             setSavingSettings(null);
         }
@@ -1004,6 +1045,7 @@ export default function ProvidersPage() {
 
     return (
         <div className="space-y-6">
+            {dialog}
             {isError && (
                 <div className="rounded-2xl border border-destructive/50 bg-destructive/5 p-4 flex items-center justify-between gap-3 flex-wrap">
                     <p className="text-sm text-destructive">Failed to load provider settings.</p>
@@ -1039,8 +1081,12 @@ export default function ProvidersPage() {
                                             </div>
                                         </div>
                                         <p className="text-sm text-muted-foreground leading-relaxed">{channel.description}</p>
-                                        {selectedOutletId && channel.id !== 'whatsapp' && (
-                                            <p className="text-[11px] text-muted-foreground mt-2">Set for the whole business, not per outlet.</p>
+                                        {channel.id !== 'whatsapp' && outlets.length > 1 && (
+                                            <p className="text-[11px] text-muted-foreground mt-2">
+                                                {selectedOutletName
+                                                    ? <>What you save here is for <strong>{selectedOutletName}</strong> only. Without its own account it uses the business&apos;s, then the platform&apos;s.</>
+                                                    : <>For the whole business. To give an outlet its own account, pick that outlet at the top first.</>}
+                                            </p>
                                         )}
                                     </div>
 
@@ -1122,12 +1168,15 @@ export default function ProvidersPage() {
                                                         <InheritedSettingsPanel
                                                             fields={PROVIDER_FIELDS[config.provider_name] ?? []}
                                                             inherited={inheritedSettings[`${channel.id}:${config.provider_name}`]!}
+                                                            outletName={selectedOutletName}
                                                             onCustomize={() => setCustomSettings(prev => ({ ...prev, [`${channel.id}:${config.provider_name}`]: true }))}
                                                         />
                                                     )}
                                                     {config.provider_name !== 'meta_cloud' && inheritedSettings[`${channel.id}:${config.provider_name}`] && customSettings[`${channel.id}:${config.provider_name}`] && (
                                                         <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg bg-muted/30 border border-border p-3 text-xs text-muted-foreground">
-                                                            <span>Custom settings for this tenant. Until you save them, messages keep going out through the platform&apos;s account.</span>
+                                                            <span>
+                                                                Custom settings for {selectedOutletName ?? 'this tenant'}. Until you save them, messages keep going out through the {inheritedSettings[`${channel.id}:${config.provider_name}`]!.from}&apos;s account.
+                                                            </span>
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
@@ -1151,6 +1200,19 @@ export default function ProvidersPage() {
                                                         onFieldChange={(key, value) => updateSettingField(channel.id, config.provider_name, key, value)}
                                                         onSave={() => handleSaveSettings(channel.id, config.provider_name)}
                                                     />}
+                                                    {config.provider_name !== 'meta_cloud' && Object.values(savedProviderSettings[`${channel.id}:${config.provider_name}`] ?? {}).some(Boolean) && (
+                                                        <div className="flex justify-end">
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                className="text-destructive hover:bg-destructive/10"
+                                                                disabled={savingSettings === `${channel.id}:${config.provider_name}`}
+                                                                onClick={() => handleResetSettings(channel.id, config.provider_name)}
+                                                            >
+                                                                {selectedOutletName ? "Remove this outlet's settings" : 'Remove these settings'}
+                                                            </Button>
+                                                        </div>
+                                                    )}
                                                     <TestConnectionSection key={scopeKey} channelId={channel.id} providerName={config.provider_name} />
                                                 </>}
                                             </div>
@@ -1203,7 +1265,7 @@ export default function ProvidersPage() {
                         <div className="space-y-1">
                             <h4 className="text-sm font-bold uppercase tracking-tight">Platform Fallback</h4>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                If a channel is not configured for your organization, the platform default providers will be used. Customizing your own providers ensures better deliverability and distinct branding.
+                                Email and SMS: an outlet without its own account uses the business&apos;s, and a business without one uses the platform&apos;s. On WhatsApp, an outlet that sends under its own name uses its own number only.
                             </p>
                         </div>
                     </div>
