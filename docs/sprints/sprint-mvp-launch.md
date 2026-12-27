@@ -5,7 +5,16 @@
 **Progress (March 2026)**: **RBAC & TanStack Query:** Roles/permissions from auth-api GET /me with TanStack Query (useMe hook, 5 min TTL, gcTime 10 min). AuthProvider and sidebar use useMe; `/[orgSlug]/unauthorized` and `/unauthorized` (root) pages added; **404** not-found page added. **Route protection:** Unauthenticated → redirect to SSO; 401 on /me → redirect to SSO; authenticated but accessing /platform without admin/super_admin → redirect to unauthorized. **Nav by permission:** Sidebar shows Platform link only when user has admin or super_admin (lib/auth/roles.ts: canAccessPlatform). **Data fetches via TanStack Query:** Templates (useTemplates), platform providers (usePlatformProviders, useTestPlatformProvider), tenant providers (useTenantProviders), delivery stats and activity logs (useDeliveryStats, useActivityLogs). Hooks in use-templates.ts, use-settings.ts, use-analytics.ts. Notifications-api has no local RBAC (auth-api is source). — CP-1 SSO/OIDC PKCE flow, callback at `/{orgSlug}/auth/callback`, tokens in session. CP-3 templates page uses useTemplates(orgSlug). CP-4 orgSlug passed to all API calls. **Branding**: BrandingProvider + `/api/v1/{orgSlug}/branding`; `/urban-loft/settings/branding` page exists. **Implemented (MVP pending tasks):** Dashboard uses real delivery stats and activity logs from API; template editor has Save (PUT) and Test Send (POST .../test); templates API client uses tenant-scoped paths; monitoring page has channel/status filters and row-detail modal; delivery log API and analytics backed by delivery_log store; sidebar is collapsible on mobile (hamburger); error/empty states with retry on dashboard, templates, monitoring, providers; Tier 1 (API keys) hidden on tenant providers page; security page has webhook secret placeholder and copy button.
 
 **Duration**: March 6 -- March 17, 2026 (10 working days)
-**Status**: In Progress
+**Status**: Live. Closed on 27 December 2026.
+
+> **Closing check, 27 December 2026.** The app has been in production since this sprint, so the unticked launch steps
+> below are kept as history and are not open work. Checked that day: every page answers (`/dashboard`, `/templates`,
+> `/monitoring`, `/settings/*`, `/platform/providers`), CORS allows the app with `PUT` and `X-Outlet-ID`, the OAuth client
+> is registered with its redirect addresses, delivery figures and templates come from the API, a lost session sends the
+> person to sign in, and tenants edit their own sender settings. Pages have no business name in the address any more:
+> `/{slug}` goes to `/dashboard`, and `/{slug}/dashboard` as written below answers 404.
+> Not done: provider health cards (the platform team gets an alert instead) and a page load measurement on a phone.
+
 **Goal**: Ship a production-ready notifications management UI at `notifications.codevertexafrica.com` enabling `urban-loft` tenant admins to manage templates, view delivery logs, and configure branding.
 
 ### Fixes applied (March 6)

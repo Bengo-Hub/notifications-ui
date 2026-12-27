@@ -43,24 +43,30 @@
 
 ## Roadmap
 
+Checked against the live app on 27 December 2026.
+
 ### Sprint 1: Foundation & Provider Management
-- [ ] Project scaffolding with Next.js 15
-- [ ] SSO integration with `auth-ui`
-- [ ] Core layout with notification admin shell
-- [ ] Provider configuration interface (SMS, Email, Push)
-- [ ] Test provider connection (ping endpoint)
+- [x] Project scaffolding (now Next.js 16, React 19)
+- [x] SSO integration with `auth-ui`
+- [x] Core layout with notification admin shell
+- [x] Provider configuration interface (email, SMS, WhatsApp; push is set by the platform)
+- [x] Test provider connection
 
 ### Sprint 2: Template Management
-- [ ] Notification template CRUD
-- [ ] Template variables and substitutions
-- [ ] Template versioning
-- [ ] Preview/testing templates
+- [x] Template list, edit and tenant overrides
+- [x] Template variables and substitutions
+- [ ] Template version history (not built, nobody has asked for it)
+- [x] Preview/testing templates
 
 ### Sprint 3: Monitoring & Analytics
-- [ ] Delivery status dashboard
-- [ ] Bounce/failure rate metrics
-- [ ] Notification send history
-- [ ] Channel statistics
+- [x] Delivery status dashboard
+- [x] Bounce/failure rate metrics
+- [x] Notification send history, with the provider's reason on a failed or skipped row
+- [x] Channel statistics
+
+### Sprint 4: Outlets (December 2026)
+- [x] An outlet picker on Settings: WhatsApp, email and SMS accounts, templates and tests act on the picked outlet
+- [x] Settings say when an outlet uses the business's or the platform's account, and can remove an outlet's own
 
 ---
 

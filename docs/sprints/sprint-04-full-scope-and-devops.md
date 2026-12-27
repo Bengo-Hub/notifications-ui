@@ -74,15 +74,17 @@ Pattern: same as **rider-app** and **notifications-ui** (existing): build.sh cal
 
 ## 6. Checklist (sprint 4)
 
-- [ ] Next.js and React on latest stable; shadcn/ui and Tailwind added/updated
-- [ ] All notification/config/tenant UIs implemented with real API calls (no mocks)
-- [ ] Tenant slug from URL (`[orgSlug]`) used everywhere; slugs match auth-api (mss, urban-loft, kura, ultichange, codevertex)
-- [ ] PWA install prompt (frequency per product requirement, e.g. once per 30 min)
-- [ ] Mobile responsive layout and tables
-- [ ] Dockerfile with build args for production API/SSO URLs
-- [ ] build.sh and deploy.yml using devops-k8s centralized scripts
-- [ ] values.yaml in devops-k8s for notifications-ui (image, env)
-- [ ] Notifications-api seed and routes use same tenant slugs; branding/metadata include base_domain where applicable
+Checked on 27 December 2026.
+
+- [x] Next.js 16 and React 19; shadcn/ui and Tailwind 4
+- [x] All notification/config/tenant UIs implemented with real API calls (no mocks)
+- [x] Replaced: the tenant comes from the signed-in session, not the address; `/{slug}` only redirects to `/dashboard`
+- [x] PWA install prompt (at most once a day)
+- [x] Mobile responsive layout and tables
+- [x] Dockerfile with build args for production API/SSO URLs
+- [x] build.sh and deploy.yml using devops-k8s centralized scripts
+- [x] values.yaml in devops-k8s for notifications-ui (image, env)
+- [x] Tenants and their branding come from auth-api
 
 ---
 
