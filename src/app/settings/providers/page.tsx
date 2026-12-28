@@ -420,7 +420,7 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
     }, [connectedPhoneId, outletId]);
     const loadedRegistration = registrationOutlet === outletId ? lastRegistration : null;
     const registration = loadedRegistration?.phone_number_id === connectedPhoneId ? loadedRegistration : null;
-    const usesShared = !connectedPhoneId && !unlinkedPhoneId && loadedRegistration?.shared_number === true;
+    const usesShared = !connectedPhoneId && loadedRegistration?.shared_number === true;
     const notRegistered = !!connectedPhoneId && registration?.known === true && !registration.registered;
     // Meta wants the number verified with a code again (133006 on Re-register, or its live state).
     const [verifyAsked, setVerifyAsked] = useState('');
@@ -512,14 +512,16 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                                 Phone Number ID <span className="font-mono">{unlinkedPhoneId}</span> was saved without its WhatsApp
                                 account, so nothing can be sent from it yet. Codevertex has to link it from our portfolio (phone
                                 number ID and WhatsApp account ID), or you can connect it with the button.
+                                {usesShared && ' Until then your messages go out from the WhatsApp number Codevertex runs for your business type.'}
                             </span>
                         ) : usesShared ? (
                             <>
                                 Connected through the WhatsApp number Codevertex runs for your business type, so there is
                                 nothing to set up. Every message carries your name
                                 {loadedRegistration?.signs_as && <>, <strong>{loadedRegistration.signs_as}</strong></>}, replies come
-                                to your own inbox, and each message uses your own WhatsApp credits. You can still connect a
-                                number of your own.
+                                to your own inbox, and each message uses your own WhatsApp credits. Prefer your own number?
+                                Connect it here and it takes over at once: your messages go out from it, and customers who
+                                still write to the old number are sent to yours.
                             </>
                         ) : outlet && loadedRegistration?.outlet_sends_as_itself ? (
                             <span className="text-amber-600">
@@ -561,7 +563,7 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
                     {status === 'completing' || isCompleting
                         ? 'Finishing setup…'
-                        : connectedPhoneId ? 'Connect a different number' : 'Connect WhatsApp Number'}
+                        : connectedPhoneId ? 'Connect a different number' : usesShared ? 'Connect my own number' : 'Connect WhatsApp Number'}
                 </Button>
                 {connectedPhoneId && isPlatformOwner && (
                     <Button
