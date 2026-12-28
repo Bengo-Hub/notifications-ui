@@ -14,6 +14,8 @@ export interface ProviderSetting {
     is_platform?: boolean;
     is_active: boolean;
     status: 'active' | 'inactive' | 'error';
+    /** The business sends from a number Codevertex runs for its business type. */
+    shared?: boolean;
 }
 
 /**
@@ -66,7 +68,7 @@ export const settingsApi = {
         apiClient.get<{ providers: unknown[] }>('/api/v1/providers/available'),
 
     getSelectedProviders: () =>
-        apiClient.get<{ selected: { provider_type: string; provider_name: string }[] }>('/api/v1/providers/selected'),
+        apiClient.get<{ selected: { provider_type: string; provider_name: string; shared?: string }[] }>('/api/v1/providers/selected'),
 
     updateProvider: (setting: Partial<ProviderSetting>) =>
         apiClient.post('/api/v1/providers/select', setting),

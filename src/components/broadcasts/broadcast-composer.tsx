@@ -53,7 +53,9 @@ export function BroadcastComposer({ scope, initial, onDone }: Props) {
     const [subject, setSubject] = useState(c.email?.subject ?? '');
     const [body, setBody] = useState(c.email?.body ?? '');
     const [sms, setSms] = useState(c.sms?.body ?? '');
-    const [waTemplate, setWaTemplate] = useState(c.whatsapp?.template ?? 'broadcast_update_v1');
+    // The update template on offer differs by business type (a Forever Business Owner has their own).
+    const [pickedTemplate, setWaTemplate] = useState(c.whatsapp?.template ?? '');
+    const waTemplate = pickedTemplate || templates.find((t) => t.name.includes('update'))?.name || 'broadcast_update_v1';
     const [waMessage, setWaMessage] = useState(c.whatsapp?.message ?? '');
     const [bannerTitle, setBannerTitle] = useState(c.in_app?.title ?? '');
     const [bannerSummary, setBannerSummary] = useState(c.in_app?.summary ?? '');

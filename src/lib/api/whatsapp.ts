@@ -125,8 +125,10 @@ export interface WhatsAppRegistrationState {
     code_verification_status?: string;
     /** Not registered and not verified: verify it with a code before registering. */
     needs_verification?: boolean;
-    /** No number of its own: messages go out from the shared Codevertex number. */
+    /** No number of its own: messages go out from the number Codevertex runs for its business type. */
     shared_number?: boolean;
+    /** The name on every message a business sends from that number. */
+    signs_as?: string;
     /** The picked outlet has no number: true when nothing goes out for it until one is linked. */
     outlet_sends_as_itself?: boolean;
     /** The picked outlet has no number and sends from the business's: that number, '' when there is none. */

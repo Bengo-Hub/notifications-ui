@@ -515,8 +515,11 @@ function WhatsAppConnectButton({ onConnected, onDisconnected, connectedPhoneId, 
                             </span>
                         ) : usesShared ? (
                             <>
-                                Your messages go out from the shared Codevertex number, paid from your WhatsApp
-                                credits. Connect your own number to send under your business name.
+                                Connected through the WhatsApp number Codevertex runs for your business type, so there is
+                                nothing to set up. Every message carries your name
+                                {loadedRegistration?.signs_as && <>, <strong>{loadedRegistration.signs_as}</strong></>}, replies come
+                                to your own inbox, and each message uses your own WhatsApp credits. You can still connect a
+                                number of your own.
                             </>
                         ) : outlet && loadedRegistration?.outlet_sends_as_itself ? (
                             <span className="text-amber-600">
@@ -1076,7 +1079,7 @@ export default function ProvidersPage() {
                                             <div>
                                                 <h3 className="font-bold">{channel.name}</h3>
                                                 <Badge variant={config ? "default" : "outline"} className={cn("text-[10px] uppercase tracking-wider", !config && "text-muted-foreground opacity-50")}>
-                                                    {config ? 'Configured' : 'Not Configured'}
+                                                    {config?.shared ? 'Connected' : config ? 'Configured' : 'Not Configured'}
                                                 </Badge>
                                             </div>
                                         </div>

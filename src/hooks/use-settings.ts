@@ -93,7 +93,7 @@ export function useTenantProviders() {
         settingsApi.getSelectedProviders(),
       ]);
       const available = (availRes as { providers?: ProviderSetting[] })?.providers ?? [];
-      const selected = (selectedRes as { selected?: { provider_type: string; provider_name: string }[] })?.selected ?? [];
+      const selected = (selectedRes as { selected?: { provider_type: string; provider_name: string; shared?: string }[] })?.selected ?? [];
 
       // Build a map of selected providers by channel
       const selectedMap = new Map<string, string>();
@@ -115,6 +115,7 @@ export function useTenantProviders() {
           provider_name: sel.provider_name,
           is_active: true,
           status: 'active',
+          shared: sel.shared === 'true',
         } as ProviderSetting);
         seen.add(sel.provider_type);
       }

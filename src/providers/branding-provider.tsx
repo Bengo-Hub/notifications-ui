@@ -3,7 +3,9 @@
 import React, { createContext, ReactNode, useContext, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth';
+import { useOutletFilterStore } from '@/store/outlet-filter';
 import { useTenantFilterStore } from '@/store/tenant-filter';
+import { useOutletBrand } from '@bengo-hub/shared-ui-lib/tenant';
 
 interface BrandingContextType {
     logoUrl: string;
@@ -71,14 +73,25 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
         retry: 1,
     });
 
+    const tenantBrand = useMemo(() => ({
+        name: remoteBranding?.name ?? '',
+        orgName: remoteBranding?.name ?? '',
+        logoUrl: remoteBranding?.logo_url ?? null,
+        primaryColor: remoteBranding?.brand_colors?.primary ?? null,
+        secondaryColor: remoteBranding?.brand_colors?.secondary ?? null,
+    }), [remoteBranding]);
+    // An outlet with its own logo or colours shows them while it is the one picked.
+    const outletId = useOutletFilterStore((s) => s.selectedOutlet?.id);
+    const brand = useOutletBrand(tenantBrand, { slug: tenantSlug, outletId, authApiBase: SSO_BASE_URL });
+
     const branding = useMemo<BrandingContextType>(() => ({
-        logoUrl: remoteBranding?.logo_url || CODEVERTEX_BRAND.logoUrl,
-        hasCustomLogo: !!remoteBranding?.logo_url,
-        primaryColor: remoteBranding?.brand_colors?.primary || CODEVERTEX_BRAND.primaryColor,
-        secondaryColor: remoteBranding?.brand_colors?.secondary || CODEVERTEX_BRAND.secondaryColor,
+        logoUrl: brand.logoUrl || CODEVERTEX_BRAND.logoUrl,
+        hasCustomLogo: !!brand.logoUrl,
+        primaryColor: brand.primaryColor || CODEVERTEX_BRAND.primaryColor,
+        secondaryColor: brand.secondaryColor || CODEVERTEX_BRAND.secondaryColor,
         getServiceTitle: (appName: string) => `Codevertex ${appName}`,
         isLoading,
-    }), [remoteBranding, isLoading]);
+    }), [brand, isLoading]);
 
     useEffect(() => {
         document.documentElement.style.setProperty('--primary', branding.primaryColor);

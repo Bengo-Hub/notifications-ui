@@ -13,6 +13,7 @@ import {
     type WhatsAppCreditService,
 } from '@/lib/api/credits';
 import { creditKeys, useCredits, useCreditTransactions, useWhatsAppGuide } from '@/hooks/use-credits';
+import { useWhatsAppRegistration } from '@/hooks/use-whatsapp-registration';
 import { useAuthStore } from '@/store/auth';
 import { AutoTopupCard } from '@/components/billing/auto-topup-card';
 import { SplitPurchaseCard } from '@/components/billing/split-purchase-card';
@@ -20,7 +21,7 @@ import { LowBalanceAlertCard } from '@/components/billing/low-balance-alert-card
 
 const REASON_TEXT: Record<string, string> = {
     no_subscription: 'Your account has no active subscription. Subscribe to a plan first.',
-    service_not_activated: 'WhatsApp is not on yet. Buy credits for any kind of message below to turn it on.',
+    service_not_activated: 'You have no WhatsApp credits yet. Buy credits for any kind of message below to start sending.',
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -63,6 +64,7 @@ export function WhatsAppCreditsPanel() {
     const queryClient = useQueryClient();
     const { data: all, isLoading, isError, refetch } = useCredits();
     const { data: guide } = useWhatsAppGuide();
+    const { data: number } = useWhatsAppRegistration();
 
     const [selected, setSelected] = useState<WhatsAppCreditService>('whatsapp_utility');
     const [buying, setBuying] = useState<string | null>(null);
@@ -151,6 +153,7 @@ export function WhatsAppCreditsPanel() {
 
                 {!first.covered && !exempt && first.reason && (
                     <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 text-sm">
+                        {number?.shared_number && first.reason === 'service_not_activated' && 'Your WhatsApp is connected. '}
                         {REASON_TEXT[first.reason] ?? 'Sending is not available for this account.'}
                     </div>
                 )}

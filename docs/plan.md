@@ -67,6 +67,8 @@ Checked against the live app on 27 December 2026.
 ### Sprint 4: Outlets (December 2026)
 - [x] An outlet picker on Settings: WhatsApp, email and SMS accounts, templates and tests act on the picked outlet
 - [x] Settings say when an outlet uses the business's or the platform's account, and can remove an outlet's own
+- [x] With an outlet picked, the app shows that outlet's logo, colours and name (28 December)
+- [x] A business on the shared WhatsApp number reads as connected in Billing and Settings (28 December)
 
 ---
 
