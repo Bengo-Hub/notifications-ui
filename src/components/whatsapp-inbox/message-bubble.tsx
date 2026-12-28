@@ -68,6 +68,7 @@ export function MessageBubble({ message, footer }: { message: WhatsAppMessage; f
                     <span>{messageText(message.body, '')}</span>
                 </p>
                 <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+                    {out && !message.sent_by_user_id && message.status !== 'queued' && <span>Automatic reply</span>}
                     <span>{clockTime(message.created_at)}</span>
                     {out && <StatusTicks status={message.status} />}
                 </div>
