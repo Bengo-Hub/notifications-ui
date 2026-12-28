@@ -59,6 +59,8 @@ export interface CreditSnapshot {
     bundles: CreditBundle[];
     tiers: CreditTier[] | null;
     auto_topup?: AutoTopup;
+    /** What a purchase of another WhatsApp kind fills this kind up to; absent when credits do not move between kinds. */
+    starting_units?: number;
 }
 
 export interface CreditLedgerEntry {

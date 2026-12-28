@@ -145,9 +145,12 @@ export function WhatsAppCreditsPanel() {
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">WhatsApp credits</h1>
                     <p className="text-muted-foreground mt-1 max-w-3xl">
-                        WhatsApp charges by the kind of message, so you buy credits for each kind separately. One credit
-                        sends one message to one person, and a message only uses credits of its own kind. Test messages
-                        from the Test button are free.
+                        WhatsApp charges by the kind of message, so credits are kept for each kind. One credit sends one
+                        message to one person.{' '}
+                        {snaps.some((s) => s.starting_units)
+                            ? 'A bundle for one kind also tops up any kind that has run low, and when a kind runs out, its messages use credits from the others.'
+                            : 'A message only uses credits of its own kind.'}{' '}
+                        Test messages from the Test button are free.
                     </p>
                 </div>
 

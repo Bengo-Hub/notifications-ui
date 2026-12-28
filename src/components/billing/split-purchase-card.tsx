@@ -30,9 +30,9 @@ interface Props {
 /**
  * Buy credits for every kind of message in one payment (owner, 3 December 2026). WhatsApp charges
  * each kind from its own credits, so one bundle on one kind can leave another, such as sign-in
- * codes, at zero. The card proposes a split of the budget by what the tenant actually sent in the
- * last 90 days, with a small cushion on every kind, and the tenant can change any line before
- * paying. subscriptions-api prices the lines again.
+ * codes, at zero. The card fills every kind up to its starting amount, then splits the rest of the
+ * budget by what the tenant sent in the last 90 days (credits-split.ts), and the tenant can change
+ * any line before paying. subscriptions-api prices the lines again.
  */
 export function SplitPurchaseCard({ snaps: allSnaps, guide, nameOf, onIntent }: Props) {
     // Free kinds (customer-started replies inside the 24-hour window) cannot be bought.
@@ -49,7 +49,13 @@ export function SplitPurchaseCard({ snaps: allSnaps, guide, nameOf, onIntent }: 
         () =>
             suggestSplit(
                 budget,
-                snaps.map((s) => ({ service: s.service as WhatsAppCreditService, unitPrice: s.unit_price_kes, sent: sentOf(s.service) })),
+                snaps.map((s) => ({
+                    service: s.service as WhatsAppCreditService,
+                    unitPrice: s.unit_price_kes,
+                    sent: sentOf(s.service),
+                    held: s.bundle_balance,
+                    startingUnits: s.starting_units,
+                })),
             ),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [budget, snaps, guide],
